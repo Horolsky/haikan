@@ -7,6 +7,7 @@
 #pragma once
 
 #include <boost/describe.hpp>
+#include <memory>
 
 
 #define SOL_ALL_SAFETIES_ON
@@ -51,6 +52,7 @@ public:
 
     struct Frame
     {
+        std::shared_ptr<Encoding const> owned_expr{};
         EncodingView expr;
         sol::object value{lua::make_object(sol::nil)};
         sol::object input_trace{lua::make_object(sol::nil)};
@@ -68,9 +70,18 @@ public:
         {
         }
 
+        Frame(Encoding e, sol::object v, State const s)
+            : owned_expr{std::make_shared<Encoding>(std::move(e))}
+            , expr{*owned_expr}
+            , value{std::move(v)}
+            , state{s}
+        {
+        }
+
         Frame() : Frame(EncodingView(), lua::make_object(sol::nil), &Interpreter::Enter) {}
         Frame(EncodingView e) : Frame(e, lua::make_object(sol::nil), &Interpreter::Enter) {}
         Frame(EncodingView e, State const s) : Frame(e, lua::make_object(sol::nil), s) {}
+        Frame(Encoding e) : Frame(std::move(e), lua::make_object(sol::nil), &Interpreter::Enter) {}
 
         Frame(Frame const&) = default;
         Frame(Frame &&) = default;

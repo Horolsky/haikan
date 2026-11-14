@@ -9,54 +9,52 @@ template <> void Interpreter::Evaluate<Keyword::Flip>(Interpreter::Stack& stack)
 {
     auto& frame = stack.front();
     auto const child = frame.expr.child(0);
+    auto dispatch_flipped = [&]
+    {
+        Encoding operand_expr(child.opcode(), {Encoding(frame.value)});
+        auto const depth_offset = child.depth_offset();
+        for (auto& depth : operand_expr.depths_)
+        {
+            depth += depth_offset;
+        }
+        frame.value = lua::make_object(sol::nil);
+        frame.index = 2;
+        frame.state = &Interpreter::ResumeFrame;
+        stack.push_front(Frame(std::move(operand_expr)));
+    };
 
     switch (frame.index)
     {
     case 0:
+    {
         frame.value = std::exchange(register_, lua::make_object(sol::nil));
-        if (child.child(0).empty())
-        {
-            Frame operand(child, &Interpreter::Execute);
-            operand.args_resolved = true;
-
-            if (frame.value.get_type() == sol::type::table
-                || (frame.value.get_type() == sol::type::userdata
-                    && !frame.value.is<error>()))
-            {
-                sol::table const args = frame.value.as<sol::table>();
-                operand.lhs = args[2];
-                operand.rhs = args[1];
-            }
-            else
-            {
-                operand.lhs = lua::make_object(sol::nil);
-                operand.rhs = frame.value;
-            }
-
-            frame.index = 2;
-            frame.state = &Interpreter::ResumeFrame;
-            stack.push_front(std::move(operand));
-        }
-        else
+        if (!child.child(0).empty())
         {
             frame.index = 1;
             frame.state = &Interpreter::ResumeFrame;
             stack.push_front(Frame(child.child(0)));
-        }
-        break;
-
-    case 1:
-        {
-            Frame operand(child, &Interpreter::Execute);
-            operand.args_resolved = true;
-            operand.lhs = std::exchange(register_, lua::make_object(sol::nil));
-            operand.rhs = std::exchange(frame.value, lua::make_object(sol::nil));
-
-            frame.index = 2;
-            frame.state = &Interpreter::ResumeFrame;
-            stack.push_front(std::move(operand));
             break;
         }
+
+        auto const value_type = frame.value.get_type();
+        auto const is_expression = value_type == sol::type::table
+            && frame.value.as<sol::table>()["keywords"] != sol::nil;
+        if (!is_expression
+            && (value_type == sol::type::table
+                || (value_type == sol::type::userdata
+                    && !frame.value.is<error>())))
+        {
+            sol::table const args = frame.value.as<sol::table>();
+            register_ = args[2];
+            frame.value = args[1];
+        }
+        dispatch_flipped();
+        break;
+    }
+
+    case 1:
+        dispatch_flipped();
+        break;
 
     case 2:
         frame.state = &Interpreter::Return;

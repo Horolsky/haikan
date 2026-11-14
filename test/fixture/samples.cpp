@@ -88,6 +88,13 @@ static std::vector<TestEvalSample> const samples
         17 | Juxt(Lt(0), Eq(17), True) | Fold(Or),
         true
     },
+    {
+        Q(Add) | ~Fold(Vi{1,2,3}), 6.0
+    },
+
+    { // TODO: handle NIL vs empty param semantics for this case
+        ~Add(Vi{1,2}), 3.0
+    },
 
     {            Id, sol::nil  },
     {       42 | Id, 42       },
@@ -102,6 +109,8 @@ static std::vector<TestEvalSample> const samples
     {         Q(42), 42       },
     { "foo" | Q(42), 42       },
     { "foo" | Q(42), 42       },
+    {       42 | ~Q, 42  },
+    {   Q(Add) | ~Q, Add  },
 
     {              D(42), 42     },
     {    nullptr | D(42), 42     },
@@ -395,23 +404,23 @@ static std::vector<TestEvalSample> const samples
     // {3           | Sub(-2) , 5            },
 
     // // operand flip
-    // {L{3,  2} | ~Sub          , -1   },
-    // {L{3, -2} | ~Sub          , -5   },
-    // {3        | ~Sub(2)       , -1   },
-    // {3        | ~Sub(-2)      , -5   },
-    // {L{3,  2} | Mul           ,  6   },
-    // {L{3, -2} | Mul           , -6   },
-    // {3        | Mul(2)        ,  6   },
-    // {3        | Mul(-2)       , -6   },
-    // {3        | Mul(0.5)      , 1.5  },
-    // {0.5      | Mul(3)        , 1.5  },
-    // {L{3,  2} | Div           ,  1.5 },
-    // {L{3, -2} | Div           , -1.5 },
-    // {3        | Div(2)        ,  1.5 },
-    // {3        | Div(-2)       , -1.5 },
+    {Vi{3,  2} | ~Sub          , -1.0   },
+    {Vi{3, -2} | ~Sub          , -5.0   },
+    {3        | ~Sub(2)       , -1.0   },
+    {3        | ~Sub(-2)      , -5.0   },
+    {Vi{3,  2} | Mul           ,  6.0   },
+    {Vi{3, -2} | Mul           , -6.0   },
+    {3        | Mul(2)        ,  6.0   },
+    {3        | Mul(-2)       , -6.0   },
+    {3        | Mul(0.5)      , 1.5  },
+    {0.5      | Mul(3)        , 1.5  },
+    {Vi{3,  2} | Div           ,  1.5 },
+    {Vi{3, -2} | Div           , -1.5 },
+    {3        | Div(2)        ,  1.5 },
+    {3        | Div(-2)       , -1.5 },
     // {L{-2, 3} | Reverse | Div , -1.5 },
-    // {L{-2, 3} | Flip(Div)     , -1.5 },
-    // {L{-2, 3} | ~Div          , -1.5 },
+    {Vi{-2, 3} | Flip(Div)     , -1.5 },
+    {Vi{-2, 3} | ~Div          , -1.5 },
     // {L{4,  2} | Mod           ,  0   },
     // {L{7,  4} | Mod           ,  3   },
     // {L{7, -4} | Mod           ,  3   },

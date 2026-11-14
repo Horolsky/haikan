@@ -73,7 +73,19 @@ std::vector<EvalLogSample> EvalLogSamples()
    ┌── {true,false,true,true} | Fold(And) = false
 □  {true,false,true,true} | Fold(And) = false
 )"},
+
+    {[] { return Q(Add) | ~Fold({1,2,3}); }, R"(
+         ┌── {1,2} | Add = 3.0
+         ├── {3.0,3} | Add = 6.0
+      ┌── {1,2,3} | Fold(Add) = 6.0
+   ┌── Add | ~Fold({1,2,3}) = 6.0
+□  Q(Add) | ~Fold({1,2,3}) = 6.0
+)"},
     };
+
+
+
+
 }
 
 
