@@ -12,14 +12,16 @@
 #include <iterator>
 #include <type_traits>
 #include <utility>
-#include <boost/type_traits.hpp>
 
+#include <boost/type_traits.hpp>
+#include <boost/current_function.hpp>
 
 #define SOL_ALL_SAFETIES_ON
 #define SOL_CHECK_ARGUMENTS
 #include <sol/sol.hpp>
 
 #include "haikan/error.hpp"
+#include "haikan/logger.hpp"
 #include "haikan/impl/expression_parameter.hpp"
 #include "haikan/impl/operator_base.hpp"
 #include "haikan/impl/set_operators.hpp"
@@ -93,6 +95,7 @@ using operator_base::evaluate;
 template <class T1, class T2>
 static sol::object evaluate(std::true_type, lua_State* L, T1&& x, T2&& y)
 {
+    HAIKAN_LOG(DEBUG) << BOOST_CURRENT_FUNCTION;
     return sol::make_object(L, x + y);
 }
 };

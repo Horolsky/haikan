@@ -24,8 +24,8 @@ struct TestEvalSample
 };
 
 
-using Vr = std::vector<double>;
-using Vi = std::vector<std::int64_t>;
+using Vr = std::vector<lua_Number>;
+using Vi = std::vector<lua_Integer>;
 using Vb = std::list<bool>;
 
 

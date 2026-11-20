@@ -406,7 +406,14 @@ class OperatorRegistry
                 }
                 break;
             case sol::type::string: return typeid(std::string).hash_code();
-            case sol::type::number: return typeid(double).hash_code();
+            case sol::type::number:
+            {
+                lua_State* const L = o.lua_state();
+                o.push();
+                bool const is_integer = lua_isinteger(L, -1);
+                lua_pop(L, 1);
+                return is_integer ? typeid(lua_Integer).hash_code() : typeid(lua_Number).hash_code();
+            }
             case sol::type::boolean: return typeid(bool).hash_code();
             default:
                 return typeid(sol::object).hash_code();
@@ -414,7 +421,7 @@ class OperatorRegistry
         };
 
         auto const x_hash = get_hash(x);
-        auto const y_hash = y == sol::nil ? x_hash : x_hash;
+        auto const y_hash = y == sol::nil ? x_hash : get_hash(y);
 
         return get(x_hash, y_hash);
     }

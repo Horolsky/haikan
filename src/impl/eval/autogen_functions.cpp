@@ -15,68 +15,13 @@
  */
 
 #include <cmath>
-#include <complex>
 
 #include "haikan/impl/expression.hpp"
 #include "haikan/impl/interpreter.hpp"
+#include "haikan/impl/lua_numbers.hpp"
 
 namespace haikan {
 namespace impl {
-namespace {
-
-template <class T>
-std::complex<double> to_complex(std::complex<T> const& num)
-{
-    return {static_cast<double>(num.real()), static_cast<double>(num.imag())};
-}
-
-std::complex<double> to_complex(sol::object const& obj)
-{
-    if (obj.is<std::complex<double>>())
-    {
-        return obj.as<std::complex<double>>();
-    }
-    if (obj.is<std::complex<float>>())
-    {
-        return to_complex(obj.as<std::complex<float>>());
-    }
-    if (obj.is<std::complex<int>>())
-    {
-        return to_complex(obj.as<std::complex<int>>());
-    }
-    return {obj.as<double>()};
-}
-
-template <class T>
-sol::object from_complex(std::complex<T> num)
-{
-    HAIKAN_LOG(INFO) << "from_complex({" << num.real() <<", "<< num.imag() << "})";
-    return num.imag()
-        ? lua::make_object(num)
-        : lua::make_object(num.real());
-}
-
-typedef std::complex<double> (*complex_fn)(std::complex<double> const&);
-sol::object eval_complex(complex_fn f, sol::object const& lhs, sol::object const& rhs)
-{
-    (void)rhs;
-    return from_complex(f(to_complex(lhs)));
-}
-
-typedef double (*real_fn)(double);
-sol::object eval_real(real_fn f, sol::object const& lhs, sol::object const& rhs)
-{
-    (void)rhs;
-    return lua::make_object(f(lhs.as<double>()));
-}
-
-typedef double (*complex_to_real_fn)(std::complex<double> const&);
-sol::object eval_complex_to_real(complex_to_real_fn f, sol::object const& lhs, sol::object const& rhs)
-{
-    (void)rhs;
-    return lua::make_object(f(to_complex(lhs)));
-}
-} // namespace
 
 template <> sol::object Interpreter::Evaluate<Keyword::Sin>(sol::object const& lhs, sol::object const& rhs) const
 {

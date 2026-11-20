@@ -111,7 +111,6 @@ keyword_groups:
       imports:
         cxx:
           - cmath
-          - complex
     keywords:
 
       - name: Sin

@@ -66,23 +66,31 @@ GenericOperand evaluate(F&& f, GenericOperand const& lhs, GenericOperand const& 
     switch (lhs.get_type())
     {
     case sol::type::nil:   result = f(lhs.lua_state(), sol::nil, sol::nil); break;
-    case sol::type::number: result = f(lhs.lua_state(), lhs.as<double>(), rhs.as<double>()); break;
-    // {
-    //     if (lhs.is<double>() || rhs.is<double>())
-    //     {
-    //         result = f(lhs.lua_state(), lhs.as<double>(), rhs.as<double>());
-    //     }
-    //     else if (lhs.is<std::uint64_t>() || rhs.is<std::uint64_t>())
-    //     {
-    //         result = f(lhs.lua_state(), lhs.as<std::uint64_t>(), rhs.as<std::uint64_t>());
-    //     }
-    //     else
-    //     {
-    //         result = f(lhs.lua_state(), lhs.as<std::int64_t>(), rhs.as<std::int64_t>());
-    //     }
-
-    //     break;
-    // }
+    case sol::type::number:
+    {
+        lua_State* const L = lhs.lua_state();
+        lhs.push();
+        rhs.push();
+        using operation_type = typename std::decay<F>::type;
+        constexpr bool promote_integers =
+            !std::is_same<operation_type, op::divide>::value &&
+            !std::is_same<operation_type, op::modulo>::value;
+        if (promote_integers && lua_isinteger(L, -2) && lua_isinteger(L, -1))
+        {
+            lua_Integer const lhs_value = lua_tointeger(L, -2);
+            lua_Integer const rhs_value = lua_tointeger(L, -1);
+            lua_pop(L, 2);
+            result = f(L, lhs_value, rhs_value);
+        }
+        else
+        {
+            lua_Number const lhs_value = lua_tonumber(L, -2);
+            lua_Number const rhs_value = lua_tonumber(L, -1);
+            lua_pop(L, 2);
+            result = f(L, lhs_value, rhs_value);
+        }
+        break;
+    }
     case sol::type::string: result = f(lhs.lua_state(), lhs.as<std::string>(), rhs.as<std::string>()); break;
     case sol::type::boolean: result = f(lhs.lua_state(), lhs.as<bool>(), rhs.as<bool>()); break;
     case sol::type::table: result = f(lhs.lua_state(), lhs.as<sol::table>(), rhs.as<sol::table>());
@@ -98,7 +106,20 @@ GenericOperand evaluate(F&& f, GenericOperand const& arg)
 {
     switch (arg.get_type())
     {
-    case sol::type::number: return f(arg.lua_state(), arg.as<double>());
+    case sol::type::number:
+    {
+        lua_State* const L = arg.lua_state();
+        arg.push();
+        if (lua_isinteger(L, -1))
+        {
+            lua_Integer const value = lua_tointeger(L, -1);
+            lua_pop(L, 1);
+            return f(L, value);
+        }
+        lua_Number const value = lua_tonumber(L, -1);
+        lua_pop(L, 1);
+        return f(L, value);
+    }
     case sol::type::string: return f(arg.lua_state(), arg.as<std::string>());
     case sol::type::boolean: return f(arg.lua_state(), arg.as<bool>());
     case sol::type::table: return f(arg.lua_state(), arg.as<sol::table>());

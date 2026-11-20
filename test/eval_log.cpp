@@ -40,6 +40,15 @@ struct EvalLogSample
 std::vector<EvalLogSample> EvalLogSamples()
 {
     return {
+
+        {[] { return 5 | Mul(0.0); }, R"(
+   ┌── 5 | Mul(0.0) = 0.0
+□  5 | Mul(0.0) = 0.0
+)"},
+        {[] { return 3 | Add(2); }, R"(
+   ┌── 3 | Add(2) = 5
+□  3 | Add(2) = 5
+)"},
         {[] { return Vr{1,2,3,4.25E1} | Fold(Add) & Size | Div; }, R"(
          ┌── {1.0,2.0} | Add = 3.0
          ├── {3.0,3.0} | Add = 6.0
@@ -50,15 +59,15 @@ std::vector<EvalLogSample> EvalLogSamples()
    ├── {48.5,4} | Div = 12.125
 □  {1.0,2.0,3.0,42.5} | (Fold(Add) & Size) | Div = 12.125
 )"},
-        {[] { return Vr{2, 3} | Add | Mul(Pi | Add(Pi | Neg)) | Add(Q(42)); }, R"(
-   ┌── {2.0,3.0} | Add = 5.0
+        {[] { return Vi{2, 3} | Add | Mul(Pi | Add(Pi | Neg)) | Add(Q(42)); }, R"(
+   ┌── {2,3} | Add = 5
    │            ┌── 3.1415926535898 | Neg = -3.1415926535898
    │         ┌── Pi | Neg = -3.1415926535898
    │      ┌── 3.1415926535898 | Add(Pi | Neg) = 0.0
    │   ┌── Pi | Add(Pi | Neg) = 0.0
-   ├── 5.0 | Mul(Pi | Add(Pi | Neg)) = 0.0
+   ├── 5 | Mul(Pi | Add(Pi | Neg)) = 0.0
    ├── 0.0 | Add(Q(42)) = 42.0
-□  {2.0,3.0} | Add | Mul(Pi | Add(Pi | Neg)) | Add(Q(42)) = 42.0
+□  {2,3} | Add | Mul(Pi | Add(Pi | Neg)) | Add(Q(42)) = 42.0
 )"},
         {[] { return 42 | If(Lt(11), "lol") | Elif(Eq(42), "kek") | Else("fail"); }, R"(
       ┌── 42 | Lt(11) = false
@@ -75,11 +84,11 @@ std::vector<EvalLogSample> EvalLogSamples()
 )"},
 
     {[] { return Q(Add) | ~Fold({1,2,3}); }, R"(
-         ┌── {1,2} | Add = 3.0
-         ├── {3.0,3} | Add = 6.0
-      ┌── {1,2,3} | Fold(Add) = 6.0
-   ┌── Add | ~Fold({1,2,3}) = 6.0
-□  Q(Add) | ~Fold({1,2,3}) = 6.0
+         ┌── {1,2} | Add = 3
+         ├── {3,3} | Add = 6
+      ┌── {1,2,3} | Fold(Add) = 6
+   ┌── Add | ~Fold({1,2,3}) = 6
+□  Q(Add) | ~Fold({1,2,3}) = 6
 )"},
 
     {[] { return Q(Add(2), Mul(2)) | ~Juxt(3); },R"(
@@ -102,17 +111,36 @@ std::vector<EvalLogSample> EvalLogSamples()
 BOOST_DATA_TEST_CASE(EvalLog, utf::data::make(EvalLogSamples()), sample)
 {
     OperatorRegistry()
-        .AddSignature(type<double>, template_list<std::vector, std::set>)
-        .Connects(type<int>, template_list<std::vector, std::set>);
+        .AddSignature(type<lua_Number>, template_list<std::vector, std::set>)
+        .Connects(type<lua_Integer>, template_list<std::vector, std::set>)
+
+        .AddSignature(type<lua_Integer>, template_list<std::vector, std::set>)
+        .Connects(type<lua_Number>, template_list<std::vector, std::set>)
+
+
+        // .Connects(type<int>, template_list<std::vector, std::set>)
+        // .AddSignature(type<lua_Number>, template_list<std::vector, std::set>)
+        // .AddSignature(type<double>, template_list<std::vector, std::set>)
+        // .Connects(type<int>, template_list<std::vector, std::set>)
+        ;
     impl::TypeRegistry tr{};
-    tr.Add(type<std::vector<double>>);
+    tr.Add(type<lua_Number>);
+    tr.Add(type<lua_Integer>);
+    tr.Add(type<Vr>);
+    tr.Add(type<Vi>);
     tr.Add(type<Vb>);
     tr.init(lua::global_state());
 
     auto expr = sample.expr();
     EvalContext ctx = EvalContext::make();
     Interpreter vm {{}, expr, ctx};
-    vm.evaluate();
+    sol::object result = vm.evaluate();
+
+    if (result.is<error>())
+    {
+        error const& e = result.as<error const&>();
+        BOOST_TEST_FAIL("error: " << e.what << ", " << e.where);
+    }
 
     std::stringstream observed;
     observed << '\n' << ctx.log;
