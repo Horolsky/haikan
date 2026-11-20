@@ -1564,7 +1564,7 @@ Identity function
 
 ### Q
 
-*Signature*: [Binary](../user-guide/expressions.md#syntax)
+*Signature*: [Variadic](../user-guide/expressions.md#syntax)
 
 *Aliases*: C, Const
 
@@ -1577,7 +1577,7 @@ is passed, it is returned unevaluated.
 Unlike plain literals which can be treated
 as predicate matchers in certain context, Q(x) is always
 a constant expression discarding input.
-~Q (Flip(Q)) is equivalent to Id.
+~Q is equivalent to Id.
 
 *Examples*:
 

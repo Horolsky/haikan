@@ -168,7 +168,7 @@ constexpr std::uint32_t keyword_attributes(Keyword const& oc)
     case Keyword::Lookup: return is_binary;
     case Keyword::Cast: return is_unary;
     case Keyword::Id: return is_hiord | is_no_eval | is_unary;
-    case Keyword::Q: return is_binary | is_hiord | is_no_eval | is_quote;
+    case Keyword::Q: return is_hiord | is_no_eval | is_quote | is_variadic;
     case Keyword::Fold: return is_binary | is_hiord | is_no_eval;
     case Keyword::Map: return is_binary | is_hiord | is_no_eval;
     case Keyword::Filter: return is_binary | is_hiord | is_no_eval;

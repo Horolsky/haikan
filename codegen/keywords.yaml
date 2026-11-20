@@ -1202,7 +1202,7 @@ keyword_groups:
         #   cxx: lhs
 
       - name: Q
-        signature: Binary
+        signature: Variadic
         aliases: [ C, Const ]
         brief: Quote parameter, similar to Lisp quotation.
         details: |-
@@ -1213,7 +1213,7 @@ keyword_groups:
           Unlike plain literals which can be treated
           as predicate matchers in certain context, Q(x) is always
           a constant expression discarding input.
-          ~Q (Flip(Q)) is equivalent to Id.
+          ~Q is equivalent to Id.
         domain: [any, any]
         examples: |-
           null | C(42) ↦ 42

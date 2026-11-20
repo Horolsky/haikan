@@ -129,6 +129,13 @@ bool lua_value_to_stream(std::ostream& os, lua_State* L, int index, int indent,b
 
     case LUA_TNUMBER:
         {
+
+            if (lua_isinteger(L, index))
+            {
+                os << lua_tointeger(L, index);
+                return true;
+            }
+
             lua_pushvalue(L, index);
             std::size_t size = 0;
             char const* const number = lua_tolstring(L, -1, &size);

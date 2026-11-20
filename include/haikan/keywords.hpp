@@ -558,12 +558,12 @@ extern impl::SignatureUnary<::haikan::impl::Keyword::Id> const Id;
 /// Unlike plain literals which can be treated
 /// as predicate matchers in certain context, Q(x) is always
 /// a constant expression discarding input.
-/// ~Q (Flip(Q)) is equivalent to Id.
-extern impl::SignatureBinary<::haikan::impl::Keyword::Q> const Q;
+/// ~Q is equivalent to Id.
+extern impl::SignatureVariadic<::haikan::impl::Keyword::Q> const Q;
 /// \brief Alias for Q
-extern impl::SignatureBinary<::haikan::impl::Keyword::Q> const C;
+extern impl::SignatureVariadic<::haikan::impl::Keyword::Q> const C;
 /// \brief Alias for Q
-extern impl::SignatureBinary<::haikan::impl::Keyword::Q> const Const;
+extern impl::SignatureVariadic<::haikan::impl::Keyword::Q> const Const;
 
 /// \brief Reduce sequence with binary operator
 /// \details

@@ -81,7 +81,17 @@ std::vector<EvalLogSample> EvalLogSamples()
    ┌── Add | ~Fold({1,2,3}) = 6.0
 □  Q(Add) | ~Fold({1,2,3}) = 6.0
 )"},
+
+    {[] { return Q(Add(2), Mul(2)) | ~Juxt(3); },R"(
+         ┌── 3 | Add(2) = 5
+         ├── 3 | Mul(2) = 6
+      ┌── 3 | Add(2) & Mul(2) = {5,6}
+   ┌── (Add(2), Mul(2)) | ~Juxt(3) = {5,6}
+□  Q(Add(2), Mul(2)) | ~Juxt(3) = {5,6}
+)"},
+
     };
+
 
 
 

@@ -27,13 +27,16 @@ template <> void Interpreter::Evaluate<Keyword::Id>(Interpreter::Stack& stack)
 
 template <> void Interpreter::Evaluate<Keyword::Q>(Interpreter::Stack& stack)
 {
-    // TODO: Handle variadic input as tuple:
-    //   Q(f,g,h) |-> [f,g,h]
-    // Keep single element flattened:
-    //   Q(f) |-> f
     auto& frame = stack.front();
-    auto child = frame.expr.child(0);
-    register_ = child.to_object();
+    auto const arity = frame.expr.arity();
+    if (arity > 1)
+    {
+        register_ = frame.expr.slice(1, frame.expr.size() - 1).to_object();
+    }
+    else
+    {
+        register_ = frame.expr.child(0).to_object();
+    }
     frame.state = &Interpreter::Return;
 }
 

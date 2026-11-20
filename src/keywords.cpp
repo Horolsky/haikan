@@ -148,9 +148,9 @@ impl::SignatureVariadic<::haikan::impl::Keyword::Upd> const HAIKAN_KEYWORD_INIT 
 impl::SignatureBinary<::haikan::impl::Keyword::Lookup> const HAIKAN_KEYWORD_INIT Lookup = {};
 impl::SignatureCast const HAIKAN_KEYWORD_INIT Cast = {};
 impl::SignatureUnary<::haikan::impl::Keyword::Id> const HAIKAN_KEYWORD_INIT Id = {};
-impl::SignatureBinary<::haikan::impl::Keyword::Q> const HAIKAN_KEYWORD_INIT Q = {};
-impl::SignatureBinary<::haikan::impl::Keyword::Q> const HAIKAN_KEYWORD_INIT C = Q;
-impl::SignatureBinary<::haikan::impl::Keyword::Q> const HAIKAN_KEYWORD_INIT Const = Q;
+impl::SignatureVariadic<::haikan::impl::Keyword::Q> const HAIKAN_KEYWORD_INIT Q = {};
+impl::SignatureVariadic<::haikan::impl::Keyword::Q> const HAIKAN_KEYWORD_INIT C = Q;
+impl::SignatureVariadic<::haikan::impl::Keyword::Q> const HAIKAN_KEYWORD_INIT Const = Q;
 impl::SignatureBinary<::haikan::impl::Keyword::Fold> const HAIKAN_KEYWORD_INIT Fold = {};
 impl::SignatureBinary<::haikan::impl::Keyword::Fold> const HAIKAN_KEYWORD_INIT Reduce = Fold;
 impl::SignatureBinary<::haikan::impl::Keyword::Map> const HAIKAN_KEYWORD_INIT Map = {};

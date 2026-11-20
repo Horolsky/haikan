@@ -91,6 +91,9 @@ static std::vector<TestEvalSample> const samples
     {
         Q(Add) | ~Fold(Vi{1,2,3}), 6.0
     },
+    {
+        Q(Add(2), Mul(2)) | ~Juxt(3), Vi{5, 6}
+    },
 
     { // TODO: handle NIL vs empty param semantics for this case
         ~Add(Vi{1,2}), 3.0

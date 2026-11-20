@@ -37,30 +37,31 @@ struct ExpressionGrammar : boost::spirit::karma::grammar<OutputIterator, Encodin
         auto const serialize          = phoenix::bind(&ExpressionGrammar::serialize, _val);
         auto const keyword_to_string  = phoenix::bind(&ExpressionGrammar::keyword_to_string, _val);
         auto const children           = phoenix::bind(&EncodingView::children, _val);
+        auto const roots              = phoenix::bind(&ExpressionGrammar::roots, _val);
+        auto const is_implicit_tuple  = phoenix::bind(&ExpressionGrammar::is_implicit_tuple, _val);
         auto const is_infix_pipe      = phoenix::bind(&ExpressionGrammar::is_infix_pipe, _val);
         auto const is_infix_juxt      = phoenix::bind(&ExpressionGrammar::is_infix_juxt, _val);
-        auto const is_infix_tuple     = phoenix::bind(&ExpressionGrammar::is_infix_tuple, _val);
         auto const is_complete_flip   = phoenix::bind(&ExpressionGrammar::is_complete_flip, _val);
 
         start
-            = eps(is_literal)       << karma::lazy(serialize)
+            = eps(is_implicit_tuple) << tuple[_1 = roots]
+            | eps(is_literal)       << karma::lazy(serialize)
             | eps(is_preproc)       << karma::lazy(serialize)
             | eps(is_link)          << karma::lazy(serialize)
             | eps(is_valid_link)    << link[_1 = children]
             | eps(is_infix_pipe)    << pipe[_1 = children]
             | eps(is_infix_juxt)    << juxt[_1 = children]
-            | eps(is_infix_tuple)   << tuple[_1 = children]
             | eps(is_complete_flip) << flip[_1 = children]
             | keyword;
 
         subexpr
-            = eps(is_literal)       << karma::lazy(serialize)
+            = eps(is_implicit_tuple) << tuple[_1 = roots]
+            | eps(is_literal)       << karma::lazy(serialize)
             | eps(is_preproc)       << karma::lazy(serialize)
             | eps(is_link)          << karma::lazy(serialize)
             | eps(is_valid_link)    << nested_link[_1 = children]
             | eps(is_infix_pipe)    << nested_pipe[_1 = children]
             | eps(is_infix_juxt)    << nested_juxt[_1 = children]
-            | eps(is_infix_tuple)   << tuple[_1 = children]
             | eps(is_complete_flip) << flip[_1 = children]
             | keyword;
 
@@ -104,12 +105,26 @@ private:
         return is(expression, Keyword::Juxt) && expression.arity() == 2;
     }
 
-    static bool is_infix_tuple(EncodingView const& expression)
+    static std::vector<EncodingView> roots(EncodingView const& expression)
     {
-        if (!is(expression, Keyword::Tuple) || expression.arity() <= 1)
-            return false;
-        auto const child = expression.child(0);
-        return !child.empty() && child.opcode() != Keyword::Tuple;
+        std::vector<EncodingView> result;
+        std::size_t next = 0;
+        while (next < expression.size())
+        {
+            result.emplace_back(expression.traverse_siblings(next, next));
+        }
+        return result;
+    }
+
+    static bool is_implicit_tuple(EncodingView const& expression)
+    {
+        if (expression.empty()) return false;
+        auto row = expression.begin();
+        for (++row; row != expression.end(); ++row)
+        {
+            if ((*row).depth == 0) return true;
+        }
+        return false;
     }
 
     static bool is_complete_flip(EncodingView const& expression)
