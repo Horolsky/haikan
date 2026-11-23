@@ -57,9 +57,7 @@ BOOST_AUTO_TEST_CASE(PrettifyExpression)
     TEST_PRETIFY(   Q & (Q & (Q & Q))                               )
      // left associativity - parentheses preserved
     TEST_PRETIFY(   ((Q & Q) & Q) & Q                               )
-    // Explicit keywords is necessary to preserve left grouping
-    // for non-associative Tuple
-    TEST_PRETIFY( Tuple(Tuple((Q, Q), Q), Q)                        )
+    TEST_PRETIFY( Q(Q(Q, Q, Q, Q(Q, Q)), Q)                         )
 
     // no infix sugar for singleton Pipe and Juxt
     TEST_PRETIFY(   Pipe(Juxt(All))                                 )
@@ -81,5 +79,10 @@ BOOST_AUTO_TEST_CASE(PrettifyExpression)
     BOOST_CHECK_EQUAL((~Diff({2,3,4})).prettify(), "~Diff({2,3,4})"); // Lua table syntax
     BOOST_CHECK_EQUAL((Q & Q | Q & Q).prettify(), "(Q & Q) | (Q & Q)"); // prec(&) > prec(|)
     BOOST_CHECK_EQUAL((Q | Q & Q | Q).prettify(), "Q | (Q & Q) | Q"); // prec(&) > prec(|)
+
+
+    RX(C1) | Add(2) | Tx(C2)
+    || 2 | TX(C1)
+    || RX(C2) | Trace;
 
 }

@@ -41,10 +41,11 @@ struct GenericOperand : public sol::object
 {
     using sol::object::object;
     using sol::object::operator=;
-    using sol::object::operator bool;
 
     GenericOperand(sol::object const& o) : sol::object(o) {}
     GenericOperand(sol::object && o) : sol::object(std::move(o)) {}
+
+    operator bool() const;
 
     friend GenericOperand operator+(GenericOperand const&, GenericOperand const&);
     friend GenericOperand operator-(GenericOperand const&, GenericOperand const&);

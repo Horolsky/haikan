@@ -17,7 +17,7 @@ template <> sol::object Interpreter::Evaluate<Keyword::_Void>(sol::object const&
 
 template <> sol::object Interpreter::Evaluate<Keyword::D>(sol::object const&lhs, sol::object const& rhs) const
 {
-    return lhs.valid() ? lhs : rhs;
+    return lhs.valid() && lhs != sol::nil && !lhs.is<error>() ? lhs : rhs;
 }
 
 template <> void Interpreter::Evaluate<Keyword::Id>(Interpreter::Stack& stack)

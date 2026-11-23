@@ -21,7 +21,6 @@
 #include <sol/sol.hpp>
 
 #include "haikan/error.hpp"
-#include "haikan/logger.hpp"
 #include "haikan/impl/expression_parameter.hpp"
 #include "haikan/impl/operator_base.hpp"
 #include "haikan/impl/set_operators.hpp"
@@ -37,7 +36,7 @@ namespace haikan {
 
 namespace impl {
 template <class T>
-using has_boolean = std::is_convertible<T, bool>;
+using has_boolean = std::is_constructible<bool, T>;
 
 template <class T1, class T2>
 struct has_modulo : std::integral_constant<bool,
@@ -95,7 +94,6 @@ using operator_base::evaluate;
 template <class T1, class T2>
 static sol::object evaluate(std::true_type, lua_State* L, T1&& x, T2&& y)
 {
-    HAIKAN_LOG(DEBUG) << BOOST_CURRENT_FUNCTION;
     return sol::make_object(L, x + y);
 }
 };
@@ -359,8 +357,8 @@ struct boolean : impl::operator_base<boolean, impl::has_boolean>
 {
 using operator_base::evaluate;
 
-template <class T1>
-static sol::object evaluate(std::true_type, lua_State* L, T1&& x)
+template <class T>
+static sol::object evaluate(std::true_type, lua_State* L, T&& x)
 {
     return sol::make_object(L, static_cast<bool>(x));
 }

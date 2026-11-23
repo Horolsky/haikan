@@ -12,7 +12,7 @@ COPTS = [
 ]
 
 
-def make_fixture(name, hdrs, deps, srcs = []):
+def make_fixture(name, hdrs, deps, srcs = [], alwayslink = False):
     native.cc_library(
         name = name,
         testonly = True,
@@ -22,6 +22,7 @@ def make_fixture(name, hdrs, deps, srcs = []):
         srcs = srcs,
         deps = deps,
         copts = COPTS,
+        alwayslink = alwayslink,
     )
 
 def make_unit_tests(srcs, tags = [], fixtures = []):

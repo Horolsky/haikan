@@ -18,6 +18,7 @@
 
 
 #include "fixture/samples.hpp"
+#include "fixture/assertions.hpp"
 
 namespace utf = boost::unit_test;
 using namespace haikan;
@@ -27,10 +28,20 @@ using namespace haikan::impl;
 BOOST_DATA_TEST_CASE(Evaluate, TestSamples(), sample)
 {
     impl::TypeRegistry tr{};
+        tr.Add(type<lua_Number>);
+        tr.Add(type<lua_Integer>);
+        tr.Add(type<bool>);
         tr.Add(type<Vr>);
         tr.Add(type<Vi>);
         tr.Add(type<Vb>);
-        tr.init(lua::global_state());
+
+    OperatorRegistry()
+        .AddSignature(type<lua_Number>, template_list<std::vector>)
+        .Connects(type<lua_Integer>, template_list<std::vector>)
+        .AddSignature(type<bool>, template_list<std::list>);
+
+    tr.init(lua::global_state());
+
 
     Logger::set_max_level(Logger::DEBUG);
 
@@ -47,6 +58,8 @@ BOOST_DATA_TEST_CASE(Evaluate, TestSamples(), sample)
         BOOST_TEST_INFO("Expected: " << sample.expected.prettify());
 
         result = vm.evaluate();
+
+        assert_not_an_error(result);
 
         BOOST_TEST_INFO("Result: " << Expression(result).prettify());
         BOOST_TEST_INFO("Log: \n" << ctx.log);

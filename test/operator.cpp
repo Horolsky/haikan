@@ -95,6 +95,15 @@ BOOST_AUTO_TEST_CASE(Ops)
     namespace op = haikan::op;
     state.open_libraries();
 
+
+    {
+        sol::object result = op::boolean()(state.lua_state(), 0.0);
+        BOOST_CHECK_EQUAL(result.as<bool>(), false);
+    }
+    {
+        sol::object result = op::boolean()(state.lua_state(), 0.1);
+        BOOST_CHECK_EQUAL(result.as<bool>(), true);
+    }
     {
         sol::object result = op::negate()(state.lua_state(), 42);
         BOOST_CHECK_EQUAL(result.as<int>(), -42);
@@ -146,6 +155,10 @@ BOOST_AUTO_TEST_CASE(GenericOperandTest)
     using GenericOperand = haikan::impl::GenericOperand;
     auto const lol = sol::make_object(state, "lol").as<GenericOperand>();
     auto const kek = sol::make_object(state, "kek").as<GenericOperand>();
+
+    BOOST_CHECK(static_cast<bool>(lol));
+    BOOST_CHECK(!static_cast<bool>(sol::make_object(state, "").as<GenericOperand>()));
+    BOOST_CHECK(!static_cast<bool>(sol::make_object(state, sol::nil).as<GenericOperand>()));
 
     {
         sol::object result = haikan::op::plus()(state.lua_state(), lol, kek);

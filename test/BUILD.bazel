@@ -26,6 +26,23 @@ make_fixture(
 )
 
 make_fixture(
+    name = "assertions",
+    alwayslink = True,
+    hdrs = [
+        "fixture/assertions.hpp"
+    ],
+    srcs = [
+        "fixture/assertions.cpp"
+    ],
+    deps = [
+        "@boost.test//:boost.test",
+        "//:haikan",
+        "@lua//:lua",
+        "@sol//:sol",
+    ],
+)
+
+make_fixture(
     name = "reflect_types",
     hdrs = [
         "fixture/reflect_types.hpp"
@@ -40,7 +57,10 @@ make_fixture(
 
 make_unit_tests(
     srcs = SAMPLE_TEST,
-    fixtures = [":samples"]
+    fixtures = [
+        ":samples",
+        ":assertions",
+    ]
 )
 
 REFLECT_TESTS = [
@@ -55,6 +75,9 @@ make_unit_tests(
     srcs = glob([
         "*.cpp"
     ], exclude = SAMPLE_TEST + MANUAL_TESTS + REFLECT_TESTS),
+    fixtures = [
+        ":assertions",
+    ]
 )
 
 make_unit_tests(

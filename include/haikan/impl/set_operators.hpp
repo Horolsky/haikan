@@ -34,9 +34,6 @@
 namespace haikan {
 
 namespace impl {
-template <class T>
-using has_boolean = std::is_convertible<T, bool>;
-
 template <class Collection, class Iterator, class = void>
 struct has_indirect_linear_find : std::false_type {};
 

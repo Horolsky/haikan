@@ -16,6 +16,9 @@
 #include "haikan/impl/type_registry.hpp"
 #include "haikan/impl/interpreter.hpp"
 
+#include "fixture/assertions.hpp"
+
+
 
 namespace utf = boost::unit_test;
 using namespace haikan;
@@ -136,11 +139,7 @@ BOOST_DATA_TEST_CASE(EvalLog, utf::data::make(EvalLogSamples()), sample)
     Interpreter vm {{}, expr, ctx};
     sol::object result = vm.evaluate();
 
-    if (result.is<error>())
-    {
-        error const& e = result.as<error const&>();
-        BOOST_TEST_FAIL("error: " << e.what << ", " << e.where);
-    }
+    assert_not_an_error(result);
 
     std::stringstream observed;
     observed << '\n' << ctx.log;
