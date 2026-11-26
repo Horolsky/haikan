@@ -19,6 +19,8 @@
 
 
 namespace haikan {
+struct null;
+
 namespace impl {
 
 /// @brief Lua state handler with custom memory pool
@@ -99,6 +101,11 @@ sol::state_view global_state();
 
 
 void reset_global_state();
+
+/// Push the Haikan null userdata shared by this Lua state's registry.
+void push_null(lua_State* state);
+
+sol::object make_object(haikan::null value);
 
 template <class T>
 sol::object make_object(T&& value)

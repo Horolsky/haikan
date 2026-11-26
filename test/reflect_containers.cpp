@@ -149,7 +149,12 @@ BOOST_AUTO_TEST_CASE(ReflectSharedPtr)
     BOOST_CHECK(**deserialized == *input);
 
     std::shared_ptr<Lol> const empty;
-    BOOST_CHECK(haikan::impl::TypeRegistry::Serialize(empty, state) == sol::nil);
+    sol::object const null_value = haikan::impl::TypeRegistry::Serialize(empty, state);
+    BOOST_CHECK(null_value.is<haikan::null>());
+    auto const restored_empty = haikan::impl::TypeRegistry::Deserialize(
+        null_value, haikan::type<std::shared_ptr<Lol>>);
+    BOOST_REQUIRE(restored_empty);
+    BOOST_CHECK(!*restored_empty);
     BOOST_CHECK(!haikan::impl::TypeRegistry::Deserialize(sol::make_object(state, 42), haikan::type<std::shared_ptr<Lol>>));
 }
 

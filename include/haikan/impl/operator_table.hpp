@@ -23,6 +23,7 @@
 
 #include "haikan/error.hpp"
 #include "haikan/logger.hpp"
+#include "haikan/null.hpp"
 #include "haikan/reflection_meta.hpp"
 #include "haikan/impl/operators.hpp"
 #include "haikan/impl/generic_operand.hpp"
@@ -392,6 +393,10 @@ class OperatorRegistry
             {
             case sol::type::userdata:
                 {
+                    if (o.is<haikan::null>())
+                    {
+                        return typeid(haikan::null).hash_code();
+                    }
                     sol::userdata userdata = o.as<sol::userdata>();
                     sol::object metadata = userdata["meta"];
                     if (metadata.is<ReflectionMeta>())
@@ -421,7 +426,8 @@ class OperatorRegistry
         };
 
         auto const x_hash = get_hash(x);
-        auto const y_hash = y == sol::nil ? x_hash : get_hash(y);
+        auto const y_hash = y == sol::nil && x_hash != typeid(haikan::null).hash_code()
+            ? x_hash : get_hash(y);
 
         return get(x_hash, y_hash);
     }

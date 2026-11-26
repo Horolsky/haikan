@@ -22,12 +22,21 @@ namespace impl {
 /// Expression evaluation log
 struct EvalLog
 {
+    struct Sequence
+    {
+        std::vector<sol::object> values;
+        bool complete{false};
+    };
+
     struct Record
     {
         Expression expr;
         sol::object x;
         sol::object result;
         std::size_t depth;
+        std::shared_ptr<Sequence> input_sequence{};
+        std::shared_ptr<Sequence> result_sequence{};
+        std::shared_ptr<std::vector<Record>> deferred_children{};
     };
 
     mutable std::shared_ptr<std::vector<Record>> stack;

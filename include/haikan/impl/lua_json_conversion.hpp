@@ -16,7 +16,9 @@
 namespace haikan {
 namespace impl {
 
+/// Convert data to JSON. Native Lua nil has no JSON value.
 boost::optional<boost::json::value> lua_to_json(sol::object const value);
+/// Convert JSON null to haikan::null userdata, preserving table entries.
 boost::optional<sol::object> json_to_lua(sol::state_view L, boost::json::value const& value);
 
 std::ostream& lua_to_json_stream(

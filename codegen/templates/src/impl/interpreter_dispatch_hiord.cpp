@@ -28,7 +28,7 @@ namespace impl {
 template <> void Interpreter::Evaluate<Keyword::@keyword.Name>(Interpreter::Stack&);
 @end
 
-void Interpreter::DispatchHiOrd()
+void Interpreter::OnDispatchHiOrd(TransitionToken)
 {
     auto& frame = stack_.front();
     switch(frame.expr.opcode())

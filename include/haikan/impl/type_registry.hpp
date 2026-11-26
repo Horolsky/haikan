@@ -28,6 +28,7 @@
 
 #include "haikan/error.hpp"
 #include "haikan/logger.hpp"
+#include "haikan/null.hpp"
 #include "haikan/reflection_context.hpp"
 #include "haikan/serialization.hpp"
 #include "haikan/type_tag.hpp"
@@ -98,6 +99,11 @@ class TypeRegistry
     using init_function = void (*)(ReflectionContextFactory&);
     using registry_type = std::unordered_map<std::size_t, init_function>;
 
+    static bool is_builtin_type(std::size_t hash)
+    {
+        return hash == typeid(haikan::null).hash_code() || hash == typeid(error).hash_code();
+    }
+
     static registry_type& registrations()
     {
         static registry_type result;
@@ -134,11 +140,18 @@ public:
         return type_codec<T>::deserialize(object);
     }
 
+    static void init_builtin_types(sol::state_view state);
+
     void init(sol::state_view state)
     {
+        init_builtin_types(state);
         ReflectionContextFactory factory(state);
         for (auto const& registration: registrations())
         {
+            if (is_builtin_type(registration.first))
+            {
+                continue;
+            }
             registration.second(factory);
         }
         for (auto& record: factory.records)
@@ -151,7 +164,7 @@ public:
         log << "Missing runtime reflection: {";
         for (auto const& entry: operator_types)
         {
-            if (registrations().find(entry.first) == registrations().end())
+            if (!is_builtin_type(entry.first) && registrations().find(entry.first) == registrations().end())
             {
                 log << entry.second << ',';
             }
@@ -193,6 +206,18 @@ template <class T>
 struct type_codec<T const, void> : type_codec<T> {};
 
 template <>
+struct type_codec<haikan::null, void>
+{
+    static sol::object serialize(haikan::null, sol::state_view state);
+
+    static boost::optional<haikan::null> deserialize(sol::object value)
+    {
+        return value.is<haikan::null>()
+            ? boost::optional<haikan::null>{haikan::null{}} : boost::none;
+    }
+};
+
+template <>
 struct type_codec<sol::object, void>
 {
     static sol::object serialize(sol::object const& value, sol::state_view)
@@ -225,11 +250,16 @@ struct type_codec<std::shared_ptr<T>, void>
 {
     static sol::object serialize(std::shared_ptr<T> const& value, sol::state_view state)
     {
-        return value ? TypeRegistry::Serialize(*value, state) : sol::make_object(state, sol::nil);
+        return value ? TypeRegistry::Serialize(*value, state)
+                     : TypeRegistry::Serialize(haikan::null{}, state);
     }
 
     static boost::optional<std::shared_ptr<T>> deserialize(sol::object object)
     {
+        if (object.is<haikan::null>())
+        {
+            return std::shared_ptr<T>{};
+        }
         auto value = TypeRegistry::Deserialize(object, type<T>);
         return value
             ? boost::optional<std::shared_ptr<T>>(std::make_shared<T>(std::move(value.value())))
@@ -538,7 +568,7 @@ class TypeRegistrar
         return failed ? boost::optional<T>{} : value;
     }
 
-    static void initialize_struct(ReflectionContextFactory& factory)
+    static context_type initialize_struct(ReflectionContextFactory& factory)
     {
         using Bases = boost::describe::describe_bases<T, boost::describe::mod_public>;
         auto ctx = factory.make_registration_context(type<T>);
@@ -568,6 +598,7 @@ class TypeRegistrar
         {
             action(ctx);
         }
+        return ctx;
     }
 
     static void initialize_enum(ReflectionContextFactory& factory)
@@ -681,6 +712,7 @@ class TypeRegistrar
     }
 
     template <class U, class X> friend class TypeRegistrar;
+    friend class TypeRegistry;
 
 public:
     TypeRegistrar() { static_assert(!std::is_union<T>::value, "union types are not supported"); }

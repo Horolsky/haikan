@@ -1,6 +1,7 @@
 #include <boost/test/unit_test.hpp>
 
 #include "haikan/impl/lua_state.hpp"
+#include "haikan/impl/type_registry.hpp"
 
 using haikan::impl::LuaState;
 
@@ -28,6 +29,30 @@ BOOST_AUTO_TEST_CASE(LuaStateOpensLibraries)
 
     BOOST_REQUIRE_EQUAL(status, LUA_OK);
     BOOST_CHECK_EQUAL(L["result"].get<std::string>(), "abc");
+}
+
+BOOST_AUTO_TEST_CASE(LuaStateSharesNullUserdataAndRecreatesItOnReset)
+{
+    LuaState original;
+    haikan::impl::lua::push_null(original.lua_state());
+    LuaState state(std::move(original));
+    auto const check_null = [](LuaState& owner) {
+        auto* const L = owner.lua_state();
+        auto const null = haikan::impl::TypeRegistry::Serialize(haikan::null{}, owner.view());
+        BOOST_REQUIRE(null.is<haikan::null>());
+        null.push();
+        BOOST_CHECK(lua_rawequal(L, -2, -1));
+        lua_pop(L, 2);
+    };
+    check_null(state);
+
+    LuaState reset_state;
+    haikan::impl::lua::push_null(reset_state.lua_state());
+    check_null(reset_state);
+    reset_state.reset();
+    BOOST_CHECK_EQUAL(lua_gettop(reset_state.lua_state()), 0);
+    haikan::impl::lua::push_null(reset_state.lua_state());
+    check_null(reset_state);
 }
 
 BOOST_AUTO_TEST_CASE(LuaStateMoveConstructionTransfersOwnership)

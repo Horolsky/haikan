@@ -70,13 +70,10 @@ template <> sol::object Interpreter::Evaluate<Keyword::Keys>(sol::object const&,
 template <> sol::object Interpreter::Evaluate<Keyword::Values>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::Enumerate>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::Flatten>(sol::object const&, sol::object const&) const;
-template <> sol::object Interpreter::Evaluate<Keyword::ToList>(sol::object const&, sol::object const&) const;
-template <> sol::object Interpreter::Evaluate<Keyword::First>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::Last>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::Rand>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::RandInt>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::Sequence>(sol::object const&, sol::object const&) const;
-template <> sol::object Interpreter::Evaluate<Keyword::Arange>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::Parse>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::Str>(sol::object const&, sol::object const&) const;
 template <> sol::object Interpreter::Evaluate<Keyword::Re>(sol::object const&, sol::object const&) const;
@@ -158,13 +155,10 @@ sol::object Interpreter::Dispatch(Keyword const k, sol::object const& lhs, sol::
     case Keyword::Values: result = Evaluate<Keyword::Values>(lhs, rhs); break;
     case Keyword::Enumerate: result = Evaluate<Keyword::Enumerate>(lhs, rhs); break;
     case Keyword::Flatten: result = Evaluate<Keyword::Flatten>(lhs, rhs); break;
-    case Keyword::ToList: result = Evaluate<Keyword::ToList>(lhs, rhs); break;
-    case Keyword::First: result = Evaluate<Keyword::First>(lhs, rhs); break;
     case Keyword::Last: result = Evaluate<Keyword::Last>(lhs, rhs); break;
     case Keyword::Rand: result = Evaluate<Keyword::Rand>(lhs, rhs); break;
     case Keyword::RandInt: result = Evaluate<Keyword::RandInt>(lhs, rhs); break;
     case Keyword::Sequence: result = Evaluate<Keyword::Sequence>(lhs, rhs); break;
-    case Keyword::Arange: result = Evaluate<Keyword::Arange>(lhs, rhs); break;
     case Keyword::Parse: result = Evaluate<Keyword::Parse>(lhs, rhs); break;
     case Keyword::Str: result = Evaluate<Keyword::Str>(lhs, rhs); break;
     case Keyword::Re: result = Evaluate<Keyword::Re>(lhs, rhs); break;

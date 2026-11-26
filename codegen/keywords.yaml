@@ -48,7 +48,10 @@ keyword_groups:
         domain: any
         codomain: any
         codegen-value:
-          cxx: 'nullptr'
+          cxx: 'haikan::null{}'
+        imports:
+          cxx:
+            - haikan/null.hpp
 
       - name: 'True'
         brief: Logical true
@@ -753,6 +756,7 @@ keyword_groups:
           [[1, 2], [3, 4]] | Flatten ↦ [1, 2, 3, 4]
 
       - name: ToList
+        tags: [hiord, accepts-stream]
         brief: Put argument into a list
         details: Equivalent to At([""])
         domain: any
@@ -763,6 +767,7 @@ keyword_groups:
         #   cxx: boost::json::array{ lhs.to_json() }
 
       - name: First
+        tags: [hiord, accepts-stream]
         brief: First item of sequence
         details: Equivalent to At(0)
         domain: any
@@ -819,6 +824,7 @@ keyword_groups:
           3 | Sequence(Rand) ↦ [..., ..., ...]
 
       - name: Arange
+        tags: [hiord]
         brief: Generate range of numbers
         signature: Unary
         details: |-
@@ -1191,6 +1197,7 @@ keyword_groups:
     keywords:
 
       - name: Id
+        tags: [accepts-stream]
         signature: Unary
         brief: Identity function
         domain: any
@@ -1220,6 +1227,7 @@ keyword_groups:
         #   cxx: rhs
 
       - name: Fold
+        tags: [accepts-stream]
         signature: Binary
         aliases: [ Reduce ]
         brief: Reduce sequence with binary operator
@@ -1235,6 +1243,7 @@ keyword_groups:
           [-1, 2, 3] | Fold(Mul) ↦ -6
 
       - name: Map
+        tags: [accepts-stream]
         signature: Binary
         brief: Apply param expr to every element of sequence
         domain: [list, fn]
@@ -1244,6 +1253,7 @@ keyword_groups:
 
 
       - name: Filter
+        tags: [accepts-stream]
         signature: Binary
         brief: Filter sequence by predicate param
         literals-as-eq: true
@@ -1253,6 +1263,7 @@ keyword_groups:
           [1, 2, 3, 4] | Filter(Gt(2)) ↦ [3, 4]
 
       - name: Count
+        tags: [accepts-stream]
         signature: Binary
         brief: Count matches by predicate param
         domain: [list, predicate]
@@ -1262,6 +1273,7 @@ keyword_groups:
           [1, 2, 3, 4] | Count(Gt(2)) ↦ 2
 
       - name: Each
+        tags: [accepts-stream]
         signature: Binary
         brief: Test predicate for each item in a sequence
         details: Equivalent to `Count(p | Not) | Eq(0)`
@@ -1582,6 +1594,7 @@ keyword_groups:
           [2,4,8,42] | Saturate(42, Mod(2)|0) ↦ false
 
       - name: Pipe
+        tags: [accepts-stream]
         signature: Variadic
         brief: Pipe functions in left-to-right composition
         domain: any

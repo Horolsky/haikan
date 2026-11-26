@@ -46,6 +46,8 @@ constexpr std::uint32_t is_sideeffect  = 1 << 18;
 constexpr std::uint32_t is_single_form = 1 << 19;
 constexpr std::uint32_t is_no_eval     = 1 << 20;
 constexpr std::uint32_t is_internal    = 1 << 21;
+// Consumes or forwards a single-pass stream without materializing it first.
+constexpr std::uint32_t accepts_stream = 1 << 22;
 }
 
 
@@ -137,13 +139,13 @@ constexpr std::uint32_t keyword_attributes(Keyword const& oc)
     case Keyword::Values: return is_unary;
     case Keyword::Enumerate: return is_unary;
     case Keyword::Flatten: return is_unary;
-    case Keyword::ToList: return is_unary;
-    case Keyword::First: return is_unary;
+    case Keyword::ToList: return accepts_stream | is_hiord | is_no_eval | is_unary;
+    case Keyword::First: return accepts_stream | is_hiord | is_no_eval | is_unary;
     case Keyword::Last: return is_unary;
     case Keyword::Rand: return is_sideeffect | is_unary;
     case Keyword::RandInt: return is_sideeffect | is_variadic;
     case Keyword::Sequence: return is_binary;
-    case Keyword::Arange: return is_unary;
+    case Keyword::Arange: return is_hiord | is_no_eval | is_unary;
     case Keyword::Parse: return is_unary;
     case Keyword::Str: return is_unary;
     case Keyword::Re: return is_binary | is_predicate;
@@ -167,13 +169,13 @@ constexpr std::uint32_t keyword_attributes(Keyword const& oc)
     case Keyword::Upd: return is_variadic;
     case Keyword::Lookup: return is_binary;
     case Keyword::Cast: return is_unary;
-    case Keyword::Id: return is_hiord | is_no_eval | is_unary;
+    case Keyword::Id: return accepts_stream | is_hiord | is_no_eval | is_unary;
     case Keyword::Q: return is_hiord | is_no_eval | is_quote | is_variadic;
-    case Keyword::Fold: return is_binary | is_hiord | is_no_eval;
-    case Keyword::Map: return is_binary | is_hiord | is_no_eval;
-    case Keyword::Filter: return is_binary | is_hiord | is_no_eval;
-    case Keyword::Count: return is_binary | is_hiord | is_no_eval;
-    case Keyword::Each: return is_binary | is_hiord | is_no_eval | is_predicate;
+    case Keyword::Fold: return accepts_stream | is_binary | is_hiord | is_no_eval;
+    case Keyword::Map: return accepts_stream | is_binary | is_hiord | is_no_eval;
+    case Keyword::Filter: return accepts_stream | is_binary | is_hiord | is_no_eval;
+    case Keyword::Count: return accepts_stream | is_binary | is_hiord | is_no_eval;
+    case Keyword::Each: return accepts_stream | is_binary | is_hiord | is_no_eval | is_predicate;
     case Keyword::Sort: return is_binary | is_hiord | is_no_eval;
     case Keyword::Find: return is_binary | is_hiord | is_no_eval;
     case Keyword::FindPtr: return is_binary | is_hiord | is_no_eval;
@@ -194,7 +196,7 @@ constexpr std::uint32_t keyword_attributes(Keyword const& oc)
     case Keyword::Any: return is_hiord | is_no_eval | is_predicate | is_variadic;
     case Keyword::All: return is_hiord | is_no_eval | is_predicate | is_variadic;
     case Keyword::Saturate: return is_hiord | is_no_eval | is_predicate | is_variadic;
-    case Keyword::Pipe: return is_hiord | is_no_eval | is_pipe | is_variadic;
+    case Keyword::Pipe: return accepts_stream | is_hiord | is_no_eval | is_pipe | is_variadic;
     case Keyword::Tuple: return is_hiord | is_no_eval | is_variadic;
     case Keyword::Juxt: return is_hiord | is_juxt | is_no_eval | is_variadic;
     case Keyword::Flip: return is_binary | is_hiord | is_no_eval;

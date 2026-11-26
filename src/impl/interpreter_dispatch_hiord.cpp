@@ -23,6 +23,9 @@ namespace haikan {
 namespace impl {
 
 
+template <> void Interpreter::Evaluate<Keyword::ToList>(Interpreter::Stack&);
+template <> void Interpreter::Evaluate<Keyword::First>(Interpreter::Stack&);
+template <> void Interpreter::Evaluate<Keyword::Arange>(Interpreter::Stack&);
 template <> void Interpreter::Evaluate<Keyword::Id>(Interpreter::Stack&);
 template <> void Interpreter::Evaluate<Keyword::Q>(Interpreter::Stack&);
 template <> void Interpreter::Evaluate<Keyword::Fold>(Interpreter::Stack&);
@@ -64,11 +67,14 @@ template <> void Interpreter::Evaluate<Keyword::If>(Interpreter::Stack&);
 template <> void Interpreter::Evaluate<Keyword::Elif>(Interpreter::Stack&);
 template <> void Interpreter::Evaluate<Keyword::Else>(Interpreter::Stack&);
 
-void Interpreter::DispatchHiOrd()
+void Interpreter::OnDispatchHiOrd(TransitionToken)
 {
     auto& frame = stack_.front();
     switch(frame.expr.opcode())
     {
+    case Keyword::ToList: Evaluate<Keyword::ToList>(stack_); break;
+    case Keyword::First: Evaluate<Keyword::First>(stack_); break;
+    case Keyword::Arange: Evaluate<Keyword::Arange>(stack_); break;
     case Keyword::Id: Evaluate<Keyword::Id>(stack_); break;
     case Keyword::Q: Evaluate<Keyword::Q>(stack_); break;
     case Keyword::Fold: Evaluate<Keyword::Fold>(stack_); break;

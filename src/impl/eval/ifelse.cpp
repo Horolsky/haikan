@@ -60,11 +60,11 @@ bool evaluate_clause(Interpreter::Stack& stack, sol::object& result)
 {
     auto& frame = stack.front();
 
-    switch (frame.index)
+    switch (frame.internal_state_index)
     {
     case 0: // Dispatch condition
     {
-        frame.index = 1;
+        frame.internal_state_index = 1;
         stack.push_front(Interpreter::Frame(frame.expr.child(0)));
         return true;
     }
@@ -93,7 +93,7 @@ bool evaluate_clause(Interpreter::Stack& stack, sol::object& result)
         if (predicate.as<bool>())
         {
             result = frame.value;
-            frame.index = alternative.empty() ? 2 : 3;
+            frame.internal_state_index = alternative.empty() ? 2 : 3;
             stack.push_front(Interpreter::Frame(frame.expr.child(1)));
             return true;
         }
@@ -101,7 +101,7 @@ bool evaluate_clause(Interpreter::Stack& stack, sol::object& result)
         if (!alternative.empty())
         {
             result = frame.value;
-            frame.index = 3;
+            frame.internal_state_index = 3;
             stack.push_front(Interpreter::Frame(alternative));
             return true;
         }
@@ -130,9 +130,9 @@ template <> sol::object Interpreter::Evaluate<Keyword::_Select>(sol::object cons
 template <> void Interpreter::Evaluate<Keyword::If>(Interpreter::Stack& stack)
 {
     auto& frame = stack.front();
-    frame.state = &Interpreter::Return;
+    frame.continuation = &Interpreter::OnReturn;
 
-    if (frame.index == 0)
+    if (frame.internal_state_index == 0)
     {
         PayloadType type;
         if (register_.is<error>())
@@ -150,16 +150,16 @@ template <> void Interpreter::Evaluate<Keyword::If>(Interpreter::Stack& stack)
 
     if (evaluate_clause(stack, register_))
     {
-        frame.state = &Interpreter::ResumeFrame;
+        frame.continuation = &Interpreter::OnResumeFrame;
     }
 }
 
 template <> void Interpreter::Evaluate<Keyword::Elif>(Interpreter::Stack& stack)
 {
     auto& frame = stack.front();
-    frame.state = &Interpreter::Return;
+    frame.continuation = &Interpreter::OnReturn;
 
-    if (frame.index == 0)
+    if (frame.internal_state_index == 0)
     {
         PayloadType type;
         sol::object const value = get_payload(register_, type);
@@ -181,16 +181,16 @@ template <> void Interpreter::Evaluate<Keyword::Elif>(Interpreter::Stack& stack)
 
     if (evaluate_clause(stack, register_))
     {
-        frame.state = &Interpreter::ResumeFrame;
+        frame.continuation = &Interpreter::OnResumeFrame;
     }
 }
 
 template <> void Interpreter::Evaluate<Keyword::Else>(Interpreter::Stack& stack)
 {
     auto& frame = stack.front();
-    frame.state = &Interpreter::Return;
+    frame.continuation = &Interpreter::OnReturn;
 
-    if (frame.index != 0)
+    if (frame.internal_state_index != 0)
     {
         return;
     }
@@ -213,9 +213,9 @@ template <> void Interpreter::Evaluate<Keyword::Else>(Interpreter::Stack& stack)
     }
 
     register_ = value;
-    frame.index = 1;
+    frame.internal_state_index = 1;
     stack.push_front(Interpreter::Frame(frame.expr.child(0)));
-    frame.state = &Interpreter::ResumeFrame;
+    frame.continuation = &Interpreter::OnResumeFrame;
 }
 
 } // namespace impl

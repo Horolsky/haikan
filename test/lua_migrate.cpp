@@ -8,6 +8,7 @@
 
 #include "haikan/impl/lua_migrate.hpp"
 #include "haikan/impl/type_registry.hpp"
+#include "haikan/null.hpp"
 #include "fixture/reflect_types.hpp"
 
 
@@ -32,7 +33,9 @@ BOOST_AUTO_TEST_CASE(LuaMigrateState)
                     "aa", 42, "bb", 13, "cc", 75
                 ),
             "array", sol::make_object(source_state, sol::as_table(std::vector<int>{11,22,33,44,55})),
-            "utype", sol::make_object(source_state, Foo::Kek)
+            "utype", sol::make_object(source_state, Foo::Kek),
+            "null", haikan::null{},
+            "error", haikan::error{"failed", "source"}
         );
 
         target_obj = haikan::impl::migrate_to_state(target_state, source_obj).value();
@@ -44,6 +47,9 @@ BOOST_AUTO_TEST_CASE(LuaMigrateState)
     BOOST_CHECK(target_table["table"]["bb"] == 13);
     BOOST_CHECK(target_table["array"][3] == 33);
     BOOST_CHECK(target_table["utype"] == Foo::Kek);
+    BOOST_CHECK(target_table.get<sol::object>("null").is<haikan::null>());
+    BOOST_CHECK_EQUAL(target_table["error"]["what"].get<std::string>(), "failed");
+    BOOST_CHECK_EQUAL(target_table["error"]["where"].get<std::string>(), "source");
 
 }
 

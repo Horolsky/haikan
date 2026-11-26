@@ -1,4 +1,5 @@
 #include <cstdint>
+#include "haikan/null.hpp"
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/interpreter.hpp"
 
@@ -17,12 +18,13 @@ template <> sol::object Interpreter::Evaluate<Keyword::_Void>(sol::object const&
 
 template <> sol::object Interpreter::Evaluate<Keyword::D>(sol::object const&lhs, sol::object const& rhs) const
 {
-    return lhs.valid() && lhs != sol::nil && !lhs.is<error>() ? lhs : rhs;
+    return lhs.valid() && lhs != sol::nil && !lhs.is<haikan::null>() && !lhs.is<error>()
+        ? lhs : rhs;
 }
 
 template <> void Interpreter::Evaluate<Keyword::Id>(Interpreter::Stack& stack)
 {
-    stack.front().state = &Interpreter::Return;
+    stack.front().continuation = &Interpreter::OnReturn;
 }
 
 template <> void Interpreter::Evaluate<Keyword::Q>(Interpreter::Stack& stack)
@@ -37,7 +39,7 @@ template <> void Interpreter::Evaluate<Keyword::Q>(Interpreter::Stack& stack)
     {
         register_ = frame.expr.child(0).to_object();
     }
-    frame.state = &Interpreter::Return;
+    frame.continuation = &Interpreter::OnReturn;
 }
 
 } // namespace impl

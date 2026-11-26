@@ -91,6 +91,7 @@ public:
         return encoding_;
     }
 
+    /// Throws if the expression cannot be represented as JSON.
     boost::json::value to_json() const
     {
         return encoding_view().to_json();

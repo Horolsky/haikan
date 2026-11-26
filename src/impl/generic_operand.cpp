@@ -6,6 +6,7 @@
 
 #include "haikan/impl/generic_operand.hpp"
 #include "haikan/impl/operators.hpp"
+#include "haikan/null.hpp"
 
 #include <cmath>
 
@@ -93,6 +94,20 @@ GenericOperand evaluate(F&& f, GenericOperand const& lhs, GenericOperand const& 
     }
     case sol::type::string: result = f(lhs.lua_state(), lhs.as<std::string>(), rhs.as<std::string>()); break;
     case sol::type::boolean: result = f(lhs.lua_state(), lhs.as<bool>(), rhs.as<bool>()); break;
+    case sol::type::userdata:
+    {
+        bool const lhs_null = lhs.is<haikan::null>();
+        bool const rhs_null = rhs.is<haikan::null>();
+        if (lhs_null && rhs_null)
+        {
+            return f(lhs.lua_state(), haikan::null{}, haikan::null{});
+        }
+        if (lhs_null || rhs_null)
+        {
+            return evaluate_heterogeneous(f, lhs, BOOST_CURRENT_FUNCTION);
+        }
+        return sol::make_object(lhs.lua_state(), error("invalid operands", BOOST_CURRENT_FUNCTION));
+    }
     case sol::type::table: result = f(lhs.lua_state(), lhs.as<sol::table>(), rhs.as<sol::table>());
 
     default:

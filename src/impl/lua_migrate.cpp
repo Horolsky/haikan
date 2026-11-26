@@ -5,6 +5,7 @@
  */
 
 #include "haikan/impl/lua_migrate.hpp"
+#include "haikan/impl/type_registry.hpp"
 #include "haikan/reflection_meta.hpp"
 
 #include <unordered_set>
@@ -34,6 +35,10 @@ boost::optional<sol::object> migrate_to_state_impl(
 
 boost::optional<sol::object> migrate_utype(sol::state_view target_state, sol::object object)
 {
+    if (object.is<haikan::null>())
+    {
+        TypeRegistry::init_builtin_types(sol::state_view(object.lua_state()));
+    }
     sol::userdata userdata = object.as<sol::userdata>();
 
     sol::object metadata = userdata["meta"];
@@ -43,6 +48,11 @@ boost::optional<sol::object> migrate_utype(sol::state_view target_state, sol::ob
         ReflectionMeta const& meta = metadata.as<ReflectionMeta const&>();
         if (meta.migrate)
         {
+            if (meta.type_index_hash == typeid(haikan::null).hash_code()
+                || meta.type_index_hash == typeid(error).hash_code())
+            {
+                TypeRegistry::init_builtin_types(target_state);
+            }
             return meta.migrate(target_state, object);
         }
     }

@@ -13,6 +13,7 @@
 #include <boost/current_function.hpp>
 
 #include "haikan/error.hpp"
+#include "haikan/impl/type_registry.hpp"
 #include "haikan/reflection_meta.hpp"
 #include "haikan/serialization.hpp"
 
@@ -35,6 +36,11 @@ sol::object to_plain_lua(sol::object value)
         lua_rawget(state, -2);
         metadata = sol::stack::get<sol::object>(state, -1);
         lua_pop(state, 3);
+        if (!metadata.valid() && value.is<haikan::null>())
+        {
+            impl::TypeRegistry::init_builtin_types(sol::state_view(state));
+            return value;
+        }
     }
     else
     {

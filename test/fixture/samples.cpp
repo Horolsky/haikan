@@ -8,6 +8,7 @@
 
 #include "haikan/keywords.hpp"
 #include "haikan/impl/expression.hpp"
+#include "haikan/null.hpp"
 
 using namespace haikan;
 using namespace haikan::decorators;
@@ -144,7 +145,12 @@ static std::vector<TestEvalSample> const samples
     // basic constants
     {        True , true    },
     {        False, false   },
-    {        Null , nullptr },
+    {        Null , haikan::null{} },
+    { Null | D(42), 42 },
+    { Null | Eq(Null), true },
+    { Null | Ne(Null), false },
+    { Null | Eq(1), false },
+    { Null | Eq(Id), false },
     {        Noop , true    },
     {true  | Noop , true    },
     {false | Noop , true    },

@@ -33,7 +33,7 @@ class Keyword:
 
     @property
     def IsHiOrd(self) -> bool:
-        return self.Group == 'High-Order'
+        return self.Group == 'High-Order' or 'hiord' in self.Tags
 
     @property
     def Signature(self) -> str:
@@ -141,6 +141,8 @@ class Keyword:
             attrs.add('is_single_form')
         if self.IsInternal:
             attrs.add('is_internal')
+        if 'accepts-stream' in self.Tags:
+            attrs.add('accepts_stream')
 
         return ' | '.join(sorted(list(attrs)))
 

@@ -8,12 +8,12 @@
 
 #include <cstddef>
 #include <cstring>
-#include <functional>
 #include <string>
 #include <type_traits>
 
 #include <boost/optional.hpp>
 
+#include "haikan/error.hpp"
 #include "haikan/impl/reflect_traits.hpp"
 #include "haikan/impl/user_data_enum.hpp"
 
@@ -69,9 +69,10 @@ struct reflect_serialize_fallback
 
     template <class U = T>
     static typename std::enable_if<!std::is_trivially_copyable<U>::value, sol::object>::type
-    serialize(U const& obj, sol::state_view L)
+    serialize(U const&, sol::state_view L)
     {
-        return sol::make_object(L.lua_state(), std::cref(obj));
+        return sol::make_object(L.lua_state(),
+            error("no reflection or binary serialization available", "serialize"));
     }
 
     template <class U = T>

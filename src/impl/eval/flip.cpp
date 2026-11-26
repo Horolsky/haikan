@@ -1,6 +1,7 @@
 #include <cstdint>
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/interpreter.hpp"
+#include "haikan/null.hpp"
 
 namespace haikan {
 namespace impl {
@@ -18,20 +19,20 @@ template <> void Interpreter::Evaluate<Keyword::Flip>(Interpreter::Stack& stack)
             depth += depth_offset;
         }
         frame.value = lua::make_object(sol::nil);
-        frame.index = 2;
-        frame.state = &Interpreter::ResumeFrame;
+        frame.internal_state_index = 2;
+        frame.continuation = &Interpreter::OnResumeFrame;
         stack.push_front(Frame(std::move(operand_expr)));
     };
 
-    switch (frame.index)
+    switch (frame.internal_state_index)
     {
     case 0:
     {
         frame.value = std::exchange(register_, lua::make_object(sol::nil));
         if (!child.child(0).empty())
         {
-            frame.index = 1;
-            frame.state = &Interpreter::ResumeFrame;
+            frame.internal_state_index = 1;
+            frame.continuation = &Interpreter::OnResumeFrame;
             stack.push_front(Frame(child.child(0)));
             break;
         }
@@ -42,6 +43,7 @@ template <> void Interpreter::Evaluate<Keyword::Flip>(Interpreter::Stack& stack)
         if (!is_expression
             && (value_type == sol::type::table
                 || (value_type == sol::type::userdata
+                    && !frame.value.is<haikan::null>()
                     && !frame.value.is<error>())))
         {
             sol::table const args = frame.value.as<sol::table>();
@@ -57,7 +59,7 @@ template <> void Interpreter::Evaluate<Keyword::Flip>(Interpreter::Stack& stack)
         break;
 
     case 2:
-        frame.state = &Interpreter::Return;
+        frame.continuation = &Interpreter::OnReturn;
         break;
     }
 }

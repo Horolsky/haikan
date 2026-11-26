@@ -80,9 +80,4 @@ BOOST_AUTO_TEST_CASE(PrettifyExpression)
     BOOST_CHECK_EQUAL((Q & Q | Q & Q).prettify(), "(Q & Q) | (Q & Q)"); // prec(&) > prec(|)
     BOOST_CHECK_EQUAL((Q | Q & Q | Q).prettify(), "Q | (Q & Q) | Q"); // prec(&) > prec(|)
 
-
-    RX(C1) | Add(2) | Tx(C2)
-    || 2 | TX(C1)
-    || RX(C2) | Trace;
-
 }

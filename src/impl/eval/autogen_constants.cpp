@@ -18,6 +18,7 @@
 #include <sstream>
 #include <thread>
 #include <boost/math/constants/constants.hpp>
+#include <haikan/null.hpp>
 
 #include "haikan/impl/expression.hpp"
 #include "haikan/impl/interpreter.hpp"
@@ -32,7 +33,7 @@ template <> sol::object Interpreter::Evaluate<Keyword::Noop>(sol::object const&,
 }
 template <> sol::object Interpreter::Evaluate<Keyword::Null>(sol::object const&, sol::object const&) const
 {
-    return lua::make_object(nullptr);
+    return lua::make_object(haikan::null{});
 }
 template <> sol::object Interpreter::Evaluate<Keyword::True>(sol::object const&, sol::object const&) const
 {

@@ -6,7 +6,9 @@
 
 
 #include "include/haikan/impl/lua_json_conversion.hpp"
+#include "include/haikan/impl/lua_state.hpp"
 #include "include/haikan/logger.hpp"
+#include "include/haikan/null.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -53,8 +55,19 @@ boost::optional<boost::json::value> lua_to_json_impl(
 
     switch (lua_type(L, index))
     {
-    case LUA_TNIL:
-        return boost::json::value{nullptr};
+    case LUA_TUSERDATA:
+        // Untyped userdata must fail conversion. Sol otherwise accepts it
+        // as a match for any usertype.
+        if (lua_getmetatable(L, index) == 0)
+        {
+            return boost::none;
+        }
+        lua_pop(L, 1);
+        if (sol::stack::check<haikan::null>(L, index))
+        {
+            return boost::json::value{nullptr};
+        }
+        return boost::none;
 
     case LUA_TBOOLEAN:
         return boost::json::value{lua_toboolean(L, index) != 0};
@@ -187,7 +200,7 @@ bool push_json(lua_State* L, boost::json::value const& value)
     switch (value.kind())
     {
     case boost::json::kind::null:
-        lua_pushnil(L);
+        lua::push_null(L);
         return true;
 
     case boost::json::kind::bool_:

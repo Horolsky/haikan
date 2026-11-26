@@ -177,3 +177,17 @@ BOOST_AUTO_TEST_CASE(ReflectDescribedStructSerializationFallsBackToHexdumpWithou
     BOOST_REQUIRE(deserialized);
     BOOST_CHECK(*deserialized == input);
 }
+
+BOOST_AUTO_TEST_CASE(ReflectSerializationReportsMissingBinaryFallback)
+{
+    struct UnregisteredPayload
+    {
+        std::string value;
+    };
+    sol::state state{};
+    auto const result = haikan::impl::TypeRegistry::Serialize(
+        UnregisteredPayload{"payload"}, state);
+    BOOST_REQUIRE(result.is<haikan::error>());
+    BOOST_CHECK_EQUAL(result.as<haikan::error const&>().what,
+                      "no reflection or binary serialization available");
+}

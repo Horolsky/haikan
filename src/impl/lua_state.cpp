@@ -395,6 +395,23 @@ sol::state_view global_state()
     return global_state_handle().view();
 }
 
+void push_null(lua_State* state)
+{
+    static char const registry_key = 0;
+    if (lua_rawgetp(state, LUA_REGISTRYINDEX, &registry_key) == LUA_TNIL)
+    {
+        lua_pop(state, 1);
+        TypeRegistry::init_builtin_types(sol::state_view(state));
+        sol::stack::push(state, haikan::null{});
+        lua_pushvalue(state, -1);
+        lua_rawsetp(state, LUA_REGISTRYINDEX, &registry_key);
+    }
+}
+
+sol::object make_object(haikan::null value)
+{
+    return TypeRegistry::Serialize(value, global_state());
+}
 
 void reset_global_state()
 {

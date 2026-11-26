@@ -6,13 +6,16 @@
 
 #include <cstdint>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 
 #include <boost/json.hpp>
 #include <boost/test/unit_test.hpp>
 
 #include "haikan/impl/lua_json_conversion.hpp"
+#include "haikan/impl/expression.hpp"
 #include "haikan/impl/lua_stream.hpp"
+#include "haikan/null.hpp"
 
 using haikan::impl::json_to_lua;
 using haikan::impl::lua_to_json;
@@ -33,7 +36,8 @@ BOOST_FIXTURE_TEST_SUITE(LuaJsonConversionTests, LuaJsonConversionSuite)
 
 BOOST_AUTO_TEST_CASE(LuaPrimitivesConvertToJson)
 {
-    auto const null_value = lua_to_json(sol::make_object(state, sol::nil));
+    auto const null_value = lua_to_json(sol::make_object(state, haikan::null{}));
+    BOOST_CHECK(!lua_to_json(sol::make_object(state, sol::nil)));
     auto const boolean = lua_to_json(sol::make_object(state, true));
     auto const integer = lua_to_json(sol::make_object(state, std::int64_t{-42}));
     auto const number = lua_to_json(sol::make_object(state, 1.25));
@@ -115,7 +119,8 @@ BOOST_AUTO_TEST_CASE(JsonPrimitivesConvertToLua)
     BOOST_REQUIRE(unsigned_integer);
     BOOST_REQUIRE(number);
     BOOST_REQUIRE(string);
-    BOOST_CHECK(*null_value == sol::nil);
+    BOOST_CHECK(null_value->get_type() == sol::type::userdata);
+    BOOST_CHECK(null_value->is<haikan::null>());
     BOOST_CHECK_EQUAL(boolean->as<bool>(), true);
     BOOST_CHECK_EQUAL(integer->as<std::int64_t>(), -12);
     BOOST_CHECK_EQUAL(unsigned_integer->as<std::int64_t>(), 12);
@@ -133,6 +138,53 @@ BOOST_AUTO_TEST_CASE(UnsupportedLuaValuesReturnNone)
 
     BOOST_CHECK(!lua_to_json(state["function_value"]).has_value());
     BOOST_CHECK(!lua_to_json(userdata).has_value());
+    std::ostringstream stream;
+    lua_to_json_stream(stream, userdata, 0);
+    BOOST_CHECK(stream.fail());
+    BOOST_CHECK(stream.str().empty());
+}
+
+BOOST_AUTO_TEST_CASE(ExpressionJsonReportsUnsupportedValues)
+{
+    using haikan::impl::Expression;
+    state["function_value"] = [] {};
+    BOOST_CHECK_THROW(Expression(state.get<sol::object>("function_value")).to_json(),
+                      std::runtime_error);
+    BOOST_CHECK_THROW(Expression(sol::make_object(state, sol::nil)).to_json(),
+                      std::runtime_error);
+    lua_newuserdata(state.lua_state(), 1);
+    auto const userdata = sol::stack::get<sol::object>(state.lua_state(), -1);
+    lua_pop(state.lua_state(), 1);
+    BOOST_CHECK_THROW(Expression(userdata).to_json(), std::runtime_error);
+    BOOST_CHECK(Expression(haikan::null{}).to_json().is_null());
+}
+
+BOOST_AUTO_TEST_CASE(JsonNullRoundTripsAsPresentData)
+{
+    auto const source = boost::json::parse(
+        R"({"items":[null,42,null],"field":null})");
+    auto const converted = json_to_lua(state, source);
+    BOOST_REQUIRE(converted);
+    sol::table root = converted->as<sol::table>();
+    sol::table const items = root["items"];
+    BOOST_CHECK_EQUAL(items.size(), 3U);
+    BOOST_CHECK(items.get<sol::object>(1).is<haikan::null>());
+    BOOST_CHECK(items.get<sol::object>(3).is<haikan::null>());
+    BOOST_CHECK(root.get<sol::object>("field").is<haikan::null>());
+    BOOST_CHECK(root.get<sol::object>("missing") == sol::nil);
+    auto const restored = lua_to_json(*converted);
+    BOOST_REQUIRE(restored);
+    BOOST_CHECK(*restored == source);
+
+    state.open_libraries(sol::lib::base);
+    state["items"] = items;
+    BOOST_CHECK(state.script(
+        "return rawequal(items[1], items[3]) and items[1] ~= nil and tostring(items[1]) == 'null'"
+    ).get<bool>());
+    root["field"] = sol::nil;
+    auto const after_delete = lua_to_json(*converted);
+    BOOST_REQUIRE(after_delete);
+    BOOST_CHECK(!after_delete->as_object().contains("field"));
 }
 
 BOOST_AUTO_TEST_CASE(SparseLuaTablesConvertToKeyValuePairs)

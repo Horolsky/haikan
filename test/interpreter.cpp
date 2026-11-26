@@ -25,8 +25,11 @@ using namespace haikan;
 using namespace haikan::impl;
 
 
-BOOST_DATA_TEST_CASE(Evaluate, TestSamples(), sample)
+// Boost.Test stores each case argument until teardown. Store indices so the
+// Lua-backed samples are destroyed before their Lua state.
+BOOST_DATA_TEST_CASE(Evaluate, utf::data::xrange(TestSamples().size()), index)
 {
+    auto const& sample = TestSamples()[index];
     impl::TypeRegistry tr{};
         tr.Add(type<lua_Number>);
         tr.Add(type<lua_Integer>);

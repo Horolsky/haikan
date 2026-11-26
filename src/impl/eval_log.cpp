@@ -26,6 +26,31 @@ namespace haikan {
 namespace impl {
 namespace {
 
+void write_sequence(std::ostream& os, EvalLog::Sequence const& sequence)
+{
+    os << '{';
+    bool first = true;
+    for (auto const& value : sequence.values)
+    {
+        if (!first) os << ',';
+        Expression(value).prettify_to(os);
+        first = false;
+    }
+    if (!sequence.complete)
+    {
+        if (!first) os << ',';
+        os << "...";
+    }
+    os << '}';
+}
+
+std::string sequence_string(EvalLog::Sequence const& sequence)
+{
+    std::ostringstream os;
+    write_sequence(os, sequence);
+    return os.str();
+}
+
 void trim_line(std::ostream& os, EvalLog::Record const& rec)
 {
     constexpr std::size_t BuffSize {100};
@@ -70,8 +95,10 @@ void trim_line(std::ostream& os, EvalLog::Record const& rec)
     e_fx.prettify_to(buf_fx);
 
     boost::string_view f = buf_f;
-    boost::string_view x = buf_x;
-    boost::string_view fx = buf_fx;
+    auto input = rec.input_sequence ? sequence_string(*rec.input_sequence) : std::string{};
+    auto result = rec.result_sequence ? sequence_string(*rec.result_sequence) : std::string{};
+    boost::string_view x = rec.input_sequence ? &input[0] : buf_x;
+    boost::string_view fx = rec.result_sequence ? &result[0] : buf_fx;
 
     std::size_t total_size = f.size() + x.size() + fx.size();
 
@@ -106,13 +133,20 @@ void EvalLog::format(std::ostream& os, std::vector<Record> const& log, int const
 
     auto const notrim = Logger::is_notrim_enabled();
 
-    for (auto const& rec: log)
+    auto const format_record = [&](auto const& self, Record const& rec) -> void
     {
+        if (rec.deferred_children)
+        {
+            for (auto const& child : *rec.deferred_children)
+            {
+                self(self, child);
+            }
+        }
         std::uint64_t const depth = rec.depth;
 
         if(!notrim && depth > 20)
         {
-            continue;
+            return;
         }
 
         if (prev_depth < depth && prev_depth > 0)
@@ -151,7 +185,12 @@ void EvalLog::format(std::ostream& os, std::vector<Record> const& log, int const
             // Expression x(rec.x);
             // Expression fx(rec.result);
 
-            if (rec.x.valid())
+            if (rec.input_sequence)
+            {
+                write_sequence(os, *rec.input_sequence);
+                os << " | ";
+            }
+            else if (rec.x.valid())
             {
                 // lua_to_stream(os,  to_plain_lua(rec.x), 0, false);
                 Expression(rec.x).prettify_to(os);
@@ -163,7 +202,14 @@ void EvalLog::format(std::ostream& os, std::vector<Record> const& log, int const
 
 
             // lua_to_stream(os, to_plain_lua(rec.result), 0, false);
-            Expression(rec.result).prettify_to(os);
+            if (rec.result_sequence)
+            {
+                write_sequence(os, *rec.result_sequence);
+            }
+            else
+            {
+                Expression(rec.result).prettify_to(os);
+            }
             // fx.prettify_to(os);
             os << '\n';
         }
@@ -173,6 +219,10 @@ void EvalLog::format(std::ostream& os, std::vector<Record> const& log, int const
         }
 
         prev_depth = depth;
+    };
+    for (auto const& rec : log)
+    {
+        format_record(format_record, rec);
     }
 }
 

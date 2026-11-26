@@ -9,6 +9,7 @@
 #include <iterator>
 #include <list>
 #include <ostream>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -430,7 +431,13 @@ sol::object EncodingView::to_object() const
 
 boost::json::value EncodingView::to_json() const
 {
-    return lua_to_json(to_object()).value_or(nullptr);
+    auto const value = to_object();
+    auto converted = lua_to_json(value);
+    if (!converted)
+    {
+        throw std::runtime_error("expression value cannot be serialized as JSON");
+    }
+    return std::move(*converted);
 }
 
 EncodingView EncodingView::slice(std::size_t start, std::size_t count) const noexcept
