@@ -5,48 +5,65 @@
 namespace haikan {
 namespace impl {
 
-template <> void Interpreter::Evaluate<Keyword::Juxt>(Interpreter::Stack& stack)
+namespace eval {
+
+namespace {
+
+void NextJuxtBranch(Interpreter::Execution& exec);
+
+void OnJuxtBranch(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
-
-    if (frame.internal_state_index == 0)
+    if (!exec.ResumeValue(&OnJuxtBranch))
     {
-        sol::table args = lua::create_table(2, 0);
-        args[1] = register_;
-        args[2] = lua::create_table(frame.expr.arity(), 0);
-        // The VM materializes single-pass input before entering Juxt.
-        // Each branch can replay that same input independently.
-        frame.value = args;
-    }
-    else
-    {
-        // Collect result of the previously evaluated branch.
-        if (register_ == sol::nil)
-        {
-            register_ = lua::make_object(error("nil branch result", "Juxt"));
-            frame.continuation = &Interpreter::OnReturn;
-            return;
-        }
-        sol::object saved = frame.value.as<sol::table>()[2];
-        saved.as<sol::table>()[frame.internal_state_index] = register_;
+        return;
     }
 
-    auto const child = frame.expr.child(frame.internal_state_index);
+    auto& frame = exec.frame();
+    if (exec.result() == sol::nil)
+    {
+        exec.result() = lua::make_object(error("nil branch result", "Juxt"));
+        frame.continuation = &Interpreter::OnReturn;
+        return;
+    }
+    sol::object saved = frame.value.as<sol::table>()[2];
+    saved.as<sol::table>()[frame.index] = exec.result();
+    NextJuxtBranch(exec);
+}
+
+void NextJuxtBranch(Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
+    auto const child = frame.expr.child(frame.index);
     if (!child.empty())
     {
         // Every branch receives the original input.
-        register_ = frame.value.as<sol::table>()[1];
-        frame.continuation = &Interpreter::OnResumeFrame;
-        ++frame.internal_state_index;
-        stack.push_front(Frame(child));
+        exec.result() = frame.value.as<sol::table>()[1];
+        ++frame.index;
+        exec.PushChild(Interpreter::Frame(child), &OnJuxtBranch);
     }
     else
     {
         // All branches completed.
-        register_ = frame.value.as<sol::table>()[2];
+        exec.result() = frame.value.as<sol::table>()[2];
         frame.continuation = &Interpreter::OnReturn;
     }
 }
+
+} // namespace
+
+template <> void Evaluate<Keyword::Juxt>(Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
+    sol::table args = lua::create_table(2, 0);
+    args[1] = exec.result();
+    args[2] = lua::create_table(frame.expr.arity(), 0);
+    // The VM materializes single-pass input before entering Juxt.
+    // Each branch can replay that same input independently.
+    frame.value = args;
+    NextJuxtBranch(exec);
+}
+
+} // namespace eval
 
 } // namespace impl
 } // namespace haikan

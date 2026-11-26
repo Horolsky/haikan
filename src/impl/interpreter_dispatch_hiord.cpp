@@ -22,99 +22,108 @@
 namespace haikan {
 namespace impl {
 
+namespace eval {
 
-template <> void Interpreter::Evaluate<Keyword::ToList>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::First>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Arange>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Id>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Q>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Fold>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Map>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Filter>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Count>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Each>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Sort>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Find>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::FindPtr>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::FindIdx>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Min>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Max>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Argmin>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Argmax>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Recur>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Unfold>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Op>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Bind>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Fn>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Link>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Get>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::EnvLoad>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::EnvStore>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Any>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::All>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Saturate>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Pipe>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Tuple>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Juxt>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Flip>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Dbg>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Eval>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Try>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Kwrd>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Prms>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Err>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::If>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Elif>(Interpreter::Stack&);
-template <> void Interpreter::Evaluate<Keyword::Else>(Interpreter::Stack&);
+template <> void Evaluate<Keyword::ToList>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::First>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Arange>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Id>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Q>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Fold>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Map>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Filter>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Count>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Each>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Sort>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Find>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::FindPtr>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::FindIdx>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Min>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Max>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Argmin>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Argmax>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Recur>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Unfold>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Op>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Bind>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Fn>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Link>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Get>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::EnvLoad>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::EnvStore>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Any>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::All>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Saturate>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Pipe>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Tuple>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Juxt>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Flip>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Dbg>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Eval>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Try>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Kwrd>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Prms>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Err>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::If>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Elif>(Interpreter::Execution&);
+template <> void Evaluate<Keyword::Else>(Interpreter::Execution&);
 
-void Interpreter::OnDispatchHiOrd(TransitionToken)
+} // namespace eval
+
+void Interpreter::OnDispatchHiOrd(Execution& exec)
 {
-    auto& frame = stack_.front();
-    switch(frame.expr.opcode())
+    auto& frame = exec.frame();
+    auto const keyword = frame.expr.opcode();
+    if (exec.result().is<error>() && keyword != Keyword::Pipe)
     {
-    case Keyword::ToList: Evaluate<Keyword::ToList>(stack_); break;
-    case Keyword::First: Evaluate<Keyword::First>(stack_); break;
-    case Keyword::Arange: Evaluate<Keyword::Arange>(stack_); break;
-    case Keyword::Id: Evaluate<Keyword::Id>(stack_); break;
-    case Keyword::Q: Evaluate<Keyword::Q>(stack_); break;
-    case Keyword::Fold: Evaluate<Keyword::Fold>(stack_); break;
-    case Keyword::Map: Evaluate<Keyword::Map>(stack_); break;
-    case Keyword::Filter: Evaluate<Keyword::Filter>(stack_); break;
-    case Keyword::Count: Evaluate<Keyword::Count>(stack_); break;
-    case Keyword::Each: Evaluate<Keyword::Each>(stack_); break;
-    case Keyword::Sort: Evaluate<Keyword::Sort>(stack_); break;
-    case Keyword::Find: Evaluate<Keyword::Find>(stack_); break;
-    case Keyword::FindPtr: Evaluate<Keyword::FindPtr>(stack_); break;
-    case Keyword::FindIdx: Evaluate<Keyword::FindIdx>(stack_); break;
-    case Keyword::Min: Evaluate<Keyword::Min>(stack_); break;
-    case Keyword::Max: Evaluate<Keyword::Max>(stack_); break;
-    case Keyword::Argmin: Evaluate<Keyword::Argmin>(stack_); break;
-    case Keyword::Argmax: Evaluate<Keyword::Argmax>(stack_); break;
-    case Keyword::Recur: Evaluate<Keyword::Recur>(stack_); break;
-    case Keyword::Unfold: Evaluate<Keyword::Unfold>(stack_); break;
-    case Keyword::Op: Evaluate<Keyword::Op>(stack_); break;
-    case Keyword::Bind: Evaluate<Keyword::Bind>(stack_); break;
-    case Keyword::Fn: Evaluate<Keyword::Fn>(stack_); break;
-    case Keyword::Link: Evaluate<Keyword::Link>(stack_); break;
-    case Keyword::Get: Evaluate<Keyword::Get>(stack_); break;
-    case Keyword::EnvLoad: Evaluate<Keyword::EnvLoad>(stack_); break;
-    case Keyword::EnvStore: Evaluate<Keyword::EnvStore>(stack_); break;
-    case Keyword::Any: Evaluate<Keyword::Any>(stack_); break;
-    case Keyword::All: Evaluate<Keyword::All>(stack_); break;
-    case Keyword::Saturate: Evaluate<Keyword::Saturate>(stack_); break;
-    case Keyword::Pipe: Evaluate<Keyword::Pipe>(stack_); break;
-    case Keyword::Tuple: Evaluate<Keyword::Tuple>(stack_); break;
-    case Keyword::Juxt: Evaluate<Keyword::Juxt>(stack_); break;
-    case Keyword::Flip: Evaluate<Keyword::Flip>(stack_); break;
-    case Keyword::Dbg: Evaluate<Keyword::Dbg>(stack_); break;
-    case Keyword::Eval: Evaluate<Keyword::Eval>(stack_); break;
-    case Keyword::Try: Evaluate<Keyword::Try>(stack_); break;
-    case Keyword::Kwrd: Evaluate<Keyword::Kwrd>(stack_); break;
-    case Keyword::Prms: Evaluate<Keyword::Prms>(stack_); break;
-    case Keyword::Err: Evaluate<Keyword::Err>(stack_); break;
-    case Keyword::If: Evaluate<Keyword::If>(stack_); break;
-    case Keyword::Elif: Evaluate<Keyword::Elif>(stack_); break;
-    case Keyword::Else: Evaluate<Keyword::Else>(stack_); break;
+        frame.continuation = &Interpreter::OnReturn;
+        return;
+    }
+    switch(keyword)
+    {
+    case Keyword::ToList: eval::Evaluate<Keyword::ToList>(exec); break;
+    case Keyword::First: eval::Evaluate<Keyword::First>(exec); break;
+    case Keyword::Arange: eval::Evaluate<Keyword::Arange>(exec); break;
+    case Keyword::Id: eval::Evaluate<Keyword::Id>(exec); break;
+    case Keyword::Q: eval::Evaluate<Keyword::Q>(exec); break;
+    case Keyword::Fold: eval::Evaluate<Keyword::Fold>(exec); break;
+    case Keyword::Map: eval::Evaluate<Keyword::Map>(exec); break;
+    case Keyword::Filter: eval::Evaluate<Keyword::Filter>(exec); break;
+    case Keyword::Count: eval::Evaluate<Keyword::Count>(exec); break;
+    case Keyword::Each: eval::Evaluate<Keyword::Each>(exec); break;
+    case Keyword::Sort: eval::Evaluate<Keyword::Sort>(exec); break;
+    case Keyword::Find: eval::Evaluate<Keyword::Find>(exec); break;
+    case Keyword::FindPtr: eval::Evaluate<Keyword::FindPtr>(exec); break;
+    case Keyword::FindIdx: eval::Evaluate<Keyword::FindIdx>(exec); break;
+    case Keyword::Min: eval::Evaluate<Keyword::Min>(exec); break;
+    case Keyword::Max: eval::Evaluate<Keyword::Max>(exec); break;
+    case Keyword::Argmin: eval::Evaluate<Keyword::Argmin>(exec); break;
+    case Keyword::Argmax: eval::Evaluate<Keyword::Argmax>(exec); break;
+    case Keyword::Recur: eval::Evaluate<Keyword::Recur>(exec); break;
+    case Keyword::Unfold: eval::Evaluate<Keyword::Unfold>(exec); break;
+    case Keyword::Op: eval::Evaluate<Keyword::Op>(exec); break;
+    case Keyword::Bind: eval::Evaluate<Keyword::Bind>(exec); break;
+    case Keyword::Fn: eval::Evaluate<Keyword::Fn>(exec); break;
+    case Keyword::Link: eval::Evaluate<Keyword::Link>(exec); break;
+    case Keyword::Get: eval::Evaluate<Keyword::Get>(exec); break;
+    case Keyword::EnvLoad: eval::Evaluate<Keyword::EnvLoad>(exec); break;
+    case Keyword::EnvStore: eval::Evaluate<Keyword::EnvStore>(exec); break;
+    case Keyword::Any: eval::Evaluate<Keyword::Any>(exec); break;
+    case Keyword::All: eval::Evaluate<Keyword::All>(exec); break;
+    case Keyword::Saturate: eval::Evaluate<Keyword::Saturate>(exec); break;
+    case Keyword::Pipe: eval::Evaluate<Keyword::Pipe>(exec); break;
+    case Keyword::Tuple: eval::Evaluate<Keyword::Tuple>(exec); break;
+    case Keyword::Juxt: eval::Evaluate<Keyword::Juxt>(exec); break;
+    case Keyword::Flip: eval::Evaluate<Keyword::Flip>(exec); break;
+    case Keyword::Dbg: eval::Evaluate<Keyword::Dbg>(exec); break;
+    case Keyword::Eval: eval::Evaluate<Keyword::Eval>(exec); break;
+    case Keyword::Try: eval::Evaluate<Keyword::Try>(exec); break;
+    case Keyword::Kwrd: eval::Evaluate<Keyword::Kwrd>(exec); break;
+    case Keyword::Prms: eval::Evaluate<Keyword::Prms>(exec); break;
+    case Keyword::Err: eval::Evaluate<Keyword::Err>(exec); break;
+    case Keyword::If: eval::Evaluate<Keyword::If>(exec); break;
+    case Keyword::Elif: eval::Evaluate<Keyword::Elif>(exec); break;
+    case Keyword::Else: eval::Evaluate<Keyword::Else>(exec); break;
     default: break;
     }
 }

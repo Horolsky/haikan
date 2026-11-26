@@ -25,187 +25,177 @@ sol::object to_predicate(sol::object predicate, char const* keyword)
 
 } // namespace
 
-template <> void Interpreter::Evaluate<Keyword::Map>(Interpreter::Stack& stack)
+namespace eval {
+
+namespace {
+
+void OnStreamCountPredicate(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
+    if (!exec.ResumeValue(&OnStreamCountPredicate, &Interpreter::OnStreamFail))
+    {
+        return;
+    }
+
+    auto& frame = exec.frame();
+    sol::object predicate = to_predicate(exec.result(), "Count");
+    if (predicate.is<error>())
+    {
+        exec.result() = std::move(predicate);
+        frame.continuation = &Interpreter::OnStreamFail;
+        return;
+    }
+
+    if (predicate.as<bool>())
+    {
+        ++frame.index;
+    }
+    frame.continuation = &Interpreter::OnStreamPullSource;
+}
+
+void OnStreamCountValue(Interpreter::Execution& exec)
+{
+    exec.PushChild(Interpreter::Frame(exec.frame().expr.child(0)), &OnStreamCountPredicate);
+}
+
+void OnStreamCountEnd(Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
+    exec.result() = lua::make_object(frame.index);
+    frame.continuation = &Interpreter::OnReturn;
+}
+
+void OnStreamEachPredicate(Interpreter::Execution& exec)
+{
+    if (!exec.ResumeValue(&OnStreamEachPredicate, &Interpreter::OnStreamFail))
+    {
+        return;
+    }
+
+    auto& frame = exec.frame();
+    sol::object predicate = to_predicate(exec.result(), "Each");
+    if (predicate.is<error>())
+    {
+        exec.result() = std::move(predicate);
+        frame.continuation = &Interpreter::OnStreamFail;
+        return;
+    }
+    if (!predicate.as<bool>())
+    {
+        frame.stream.consumer->cancel();
+        exec.result() = lua::make_object(false);
+        frame.continuation = &Interpreter::OnReturn;
+        return;
+    }
+    frame.continuation = &Interpreter::OnStreamPullSource;
+}
+
+void OnStreamEachValue(Interpreter::Execution& exec)
+{
+    exec.PushChild(Interpreter::Frame(exec.frame().expr.child(0)), &OnStreamEachPredicate);
+}
+
+void OnStreamEachEnd(Interpreter::Execution& exec)
+{
+    exec.result() = lua::make_object(true);
+    exec.frame().continuation = &Interpreter::OnReturn;
+}
+
+} // namespace
+
+template <> void Evaluate<Keyword::Map>(Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
 
     if (HAIKAN_UNLIKELY(child.empty()))
     {
-        register_ = lua::create_table(0, 0);
+        exec.result() = lua::create_table(0, 0);
     }
-    else if (auto stream = Stream::make(register_))
+    else if (auto stream = Stream::make(exec.result()))
     {
         stream = stream->with_stage(
             child, frame.logging.depth_offset + child.depth_offset(),
             [](sol::object& element, sol::object& result) {
             element = std::move(result);
             return true;
-        }, policy_ == EvaluationPolicy::Lazy && frame.logging.log.stack);
+        }, exec.policy() == EvaluationPolicy::Lazy && frame.logging.log.stack);
         frame.logging.deferred_children = stream->stages().back().log.stack;
-        register_ = lua::make_object(std::move(stream));
+        exec.result() = lua::make_object(std::move(stream));
     }
     else
     {
-        register_ = lua::make_object(error("invalid operands", "Map"));
+        exec.result() = lua::make_object(error("invalid operands", "Map"));
     }
     frame.continuation = &Interpreter::OnReturn;
 }
 
-template <> void Interpreter::Evaluate<Keyword::Filter>(Interpreter::Stack& stack)
+template <> void Evaluate<Keyword::Filter>(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
+    auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
 
     if (HAIKAN_UNLIKELY(child.empty()))
     {
-        register_ = lua::create_table(0, 0);
+        exec.result() = lua::create_table(0, 0);
     }
-    else if (auto stream = Stream::make(register_))
+    else if (auto stream = Stream::make(exec.result()))
     {
         stream = stream->with_stage(
             child, frame.logging.depth_offset + child.depth_offset(),
             [](sol::object&, sol::object& predicate) {
             predicate = to_predicate(std::move(predicate), "Filter");
             return !predicate.is<error>() && predicate.as<bool>();
-        }, policy_ == EvaluationPolicy::Lazy && frame.logging.log.stack);
+        }, exec.policy() == EvaluationPolicy::Lazy && frame.logging.log.stack);
         frame.logging.deferred_children = stream->stages().back().log.stack;
-        register_ = lua::make_object(std::move(stream));
+        exec.result() = lua::make_object(std::move(stream));
     }
     else
     {
-        register_ = lua::make_object(error("invalid operands", "Filter"));
+        exec.result() = lua::make_object(error("invalid operands", "Filter"));
     }
     frame.continuation = &Interpreter::OnReturn;
 }
 
-template <> void Interpreter::Evaluate<Keyword::Count>(Interpreter::Stack& stack)
+template <> void Evaluate<Keyword::Count>(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
-    auto const child = frame.expr.child(0);
-
-    if (HAIKAN_UNLIKELY(child.empty()))
+    auto& frame = exec.frame();
+    if (HAIKAN_UNLIKELY(frame.expr.child(0).empty()))
     {
-        register_ = lua::make_object(std::size_t{0});
-        frame.continuation = &Interpreter::OnReturn;
+        frame.continuation = &OnStreamCountEnd;
         return;
     }
 
+    frame.stream.consumer = Stream::make_and_claim(exec.result());
     if (!frame.stream.consumer)
     {
-        frame.stream.consumer = Stream::make_and_claim(register_);
-        frame.args.lhs = lua::make_object(std::size_t{0});
-        if (!frame.stream.consumer)
-        {
-            register_ = lua::make_object(error("invalid operands", "Count"));
-            frame.continuation = &Interpreter::OnReturn;
-            return;
-        }
-    }
-    else if (frame.stream.waiting_consumer)
-    {
-        frame.stream.waiting_consumer = false;
-        sol::object predicate = to_predicate(register_, "Count");
-        if (predicate.is<error>())
-        {
-            frame.stream.consumer->cancel();
-            register_ = predicate;
-            frame.continuation = &Interpreter::OnReturn;
-            return;
-        }
-        if (predicate.as<bool>())
-        {
-            frame.args.lhs = lua::make_object(frame.args.lhs.as<std::size_t>() + 1);
-        }
-    }
-
-    PullStatus const status = Pull(frame);
-    if (status == PullStatus::Pending)
-    {
-        return;
-    }
-    if (status == PullStatus::Error)
-    {
+        exec.result() = lua::make_object(error("invalid operands", "Count"));
         frame.continuation = &Interpreter::OnReturn;
         return;
     }
-    if (status == PullStatus::End)
-    {
-        register_ = frame.args.lhs;
-        frame.continuation = &Interpreter::OnReturn;
-        return;
-    }
-
-    frame.stream.waiting_consumer = true;
-    frame.continuation = &Interpreter::OnResumeFrame;
-    stack.push_front(Frame(child));
+    exec.RequestElement<&OnStreamCountValue, &OnStreamCountEnd>();
 }
 
-template <> void Interpreter::Evaluate<Keyword::Each>(Interpreter::Stack& stack)
+template <> void Evaluate<Keyword::Each>(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
-    auto const child = frame.expr.child(0);
-
+    auto& frame = exec.frame();
+    frame.stream.consumer = Stream::make_and_claim(exec.result());
     if (!frame.stream.consumer)
     {
-        frame.stream.consumer = Stream::make_and_claim(register_);
-        if (!frame.stream.consumer)
-        {
-            register_ = lua::make_object(error("invalid operands", "Each"));
-            frame.continuation = &Interpreter::OnReturn;
-            return;
-        }
+        exec.result() = lua::make_object(error("invalid operands", "Each"));
+        frame.continuation = &Interpreter::OnReturn;
+        return;
     }
 
-    if (HAIKAN_UNLIKELY(child.empty()))
+    if (HAIKAN_UNLIKELY(frame.expr.child(0).empty()))
     {
         frame.stream.consumer->cancel();
-        register_ = lua::make_object(true);
-        frame.continuation = &Interpreter::OnReturn;
+        frame.continuation = &OnStreamEachEnd;
         return;
     }
-
-    if (frame.stream.waiting_consumer)
-    {
-        frame.stream.waiting_consumer = false;
-        sol::object predicate = to_predicate(register_, "Each");
-        if (predicate.is<error>())
-        {
-            frame.stream.consumer->cancel();
-            register_ = predicate;
-            frame.continuation = &Interpreter::OnReturn;
-            return;
-        }
-        if (!predicate.as<bool>())
-        {
-            frame.stream.consumer->cancel();
-            register_ = lua::make_object(false);
-            frame.continuation = &Interpreter::OnReturn;
-            return;
-        }
-    }
-
-    PullStatus const status = Pull(frame);
-    if (status == PullStatus::Pending)
-    {
-        return;
-    }
-    if (status == PullStatus::Error)
-    {
-        frame.continuation = &Interpreter::OnReturn;
-        return;
-    }
-    if (status == PullStatus::End)
-    {
-        register_ = lua::make_object(true);
-        frame.continuation = &Interpreter::OnReturn;
-        return;
-    }
-
-    frame.stream.waiting_consumer = true;
-    frame.continuation = &Interpreter::OnResumeFrame;
-    stack.push_front(Frame(child));
+    exec.RequestElement<&OnStreamEachValue, &OnStreamEachEnd>();
 }
+
+} // namespace eval
 
 } // namespace impl
 } // namespace haikan

@@ -56,167 +56,128 @@ sol::object get_payload(sol::object const& object, PayloadType& type)
     return payload.child(0).to_object();
 }
 
-bool evaluate_clause(Interpreter::Stack& stack, sol::object& result)
+} // namespace
+
+template <> sol::object Interpreter::Evaluate<Keyword::_Forward>(sol::object const&, sol::object const& rhs) const { return rhs; }
+template <> sol::object Interpreter::Evaluate<Keyword::_Select>(sol::object const&, sol::object const& rhs) const { return rhs; }
+
+namespace eval {
+
+namespace {
+
+void OnClauseSelection(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
+    if (exec.ResumeValue(&OnClauseSelection))
+    {
+        exec.result() = Encoding(Keyword::_Select, {Encoding(exec.result())}).to_object();
+        exec.frame().continuation = &Interpreter::OnReturn;
+    }
+}
 
-    switch (frame.internal_state_index)
+void OnClauseCondition(Interpreter::Execution& exec)
+{
+    if (!exec.ResumeValue(&OnClauseCondition))
     {
-    case 0: // Dispatch condition
-    {
-        frame.internal_state_index = 1;
-        stack.push_front(Interpreter::Frame(frame.expr.child(0)));
-        return true;
+        return;
     }
 
-    case 1: // Check condition and branch
+    auto& frame = exec.frame();
+    frame.continuation = &Interpreter::OnReturn;
+    sol::object predicate = exec.result();
+    if (!predicate.is<bool>())
     {
-        sol::object predicate = result;
-        if (!predicate.is<bool>())
-        {
-            predicate = OperatorRegistry::get(predicate)
-                .map([&](OperatorTable op) {
-                    return op.apply(Keyword::Bool, predicate);
-                })
-                .value_or_eval([] {
-                    return lua::make_object(error("invalid operands", "If/Elif"));
-                });
-        }
-
-        if (predicate.is<error>())
-        {
-            result = predicate;
-            return false;
-        }
-
-        EncodingView const alternative = frame.expr.child(2);
-        if (predicate.as<bool>())
-        {
-            result = frame.value;
-            frame.internal_state_index = alternative.empty() ? 2 : 3;
-            stack.push_front(Interpreter::Frame(frame.expr.child(1)));
-            return true;
-        }
-
-        if (!alternative.empty())
-        {
-            result = frame.value;
-            frame.internal_state_index = 3;
-            stack.push_front(Interpreter::Frame(alternative));
-            return true;
-        }
-
-        result = Encoding(Keyword::_Forward, {Encoding(frame.value)}).to_object();
-        return false;
+        predicate = OperatorRegistry::get(predicate)
+            .map([&](OperatorTable op) {
+                return op.apply(Keyword::Bool, predicate);
+            })
+            .value_or_eval([] {
+                return lua::make_object(error("invalid operands", "If/Elif"));
+            });
+    }
+    if (predicate.is<error>())
+    {
+        exec.result() = std::move(predicate);
+        return;
     }
 
-    case 2:
+    auto const alternative = frame.expr.child(2);
+    if (predicate.as<bool>())
     {
-        result = Encoding(Keyword::_Select, {Encoding(result)}).to_object();
-        return false;
+        exec.result() = frame.value;
+        exec.PushChild(Interpreter::Frame(frame.expr.child(1)), alternative.empty()
+            ? &OnClauseSelection : &Interpreter::OnReturnChild);
     }
-
-    default:
-        return false;
+    else if (!alternative.empty())
+    {
+        exec.result() = frame.value;
+        exec.PushChild(Interpreter::Frame(alternative), &Interpreter::OnReturnChild);
+    }
+    else
+    {
+        exec.result() = Encoding(Keyword::_Forward, {Encoding(frame.value)}).to_object();
     }
 }
 
 } // namespace
 
-
-template <> sol::object Interpreter::Evaluate<Keyword::_Forward>(sol::object const&, sol::object const& rhs) const { return rhs; }
-template <> sol::object Interpreter::Evaluate<Keyword::_Select>(sol::object const&, sol::object const& rhs) const { return rhs; }
-
-template <> void Interpreter::Evaluate<Keyword::If>(Interpreter::Stack& stack)
+template <> void Evaluate<Keyword::If>(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
-    frame.continuation = &Interpreter::OnReturn;
-
-    if (frame.internal_state_index == 0)
+    auto& frame = exec.frame();
+    PayloadType type;
+    std::ignore = get_payload(exec.result(), type);
+    if (type != PayloadType::PlainValue)
     {
-        PayloadType type;
-        if (register_.is<error>())
-        {
-            return;
-        }
-        std::ignore = get_payload(register_, type);
-        if (type != PayloadType::PlainValue)
-        {
-            register_ = lua::make_object(error("missing If", "Else"));
-            return;
-        }
-        frame.value = register_;
-    }
-
-    if (evaluate_clause(stack, register_))
-    {
-        frame.continuation = &Interpreter::OnResumeFrame;
-    }
-}
-
-template <> void Interpreter::Evaluate<Keyword::Elif>(Interpreter::Stack& stack)
-{
-    auto& frame = stack.front();
-    frame.continuation = &Interpreter::OnReturn;
-
-    if (frame.internal_state_index == 0)
-    {
-        PayloadType type;
-        sol::object const value = get_payload(register_, type);
-        if (type == PayloadType::PlainValue)
-        {
-            if (!register_.is<error>())
-            {
-                register_ = lua::make_object(error("missing If", "Else"));
-            }
-            return;
-        }
-        if (type == PayloadType::Match)
-        {
-            return;
-        }
-        register_ = value;
-        frame.value = value;
-    }
-
-    if (evaluate_clause(stack, register_))
-    {
-        frame.continuation = &Interpreter::OnResumeFrame;
-    }
-}
-
-template <> void Interpreter::Evaluate<Keyword::Else>(Interpreter::Stack& stack)
-{
-    auto& frame = stack.front();
-    frame.continuation = &Interpreter::OnReturn;
-
-    if (frame.internal_state_index != 0)
-    {
+        exec.result() = lua::make_object(error("missing If", "Else"));
+        frame.continuation = &Interpreter::OnReturn;
         return;
     }
+    frame.value = exec.result();
+    exec.PushChild(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
+}
 
+template <> void Evaluate<Keyword::Elif>(Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
+    frame.continuation = &Interpreter::OnReturn;
     PayloadType type;
-    sol::object const value = get_payload(register_, type);
+    sol::object const value = get_payload(exec.result(), type);
     if (type == PayloadType::PlainValue)
     {
-        if (!register_.is<error>())
-        {
-            register_ = lua::make_object(error("missing If", "Else"));
-        }
+        exec.result() = lua::make_object(error("missing If", "Else"));
         return;
     }
-
     if (type == PayloadType::Match)
     {
-        register_ = value;
         return;
     }
 
-    register_ = value;
-    frame.internal_state_index = 1;
-    stack.push_front(Interpreter::Frame(frame.expr.child(0)));
-    frame.continuation = &Interpreter::OnResumeFrame;
+    exec.result() = value;
+    frame.value = value;
+    exec.PushChild(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
 }
+
+template <> void Evaluate<Keyword::Else>(Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
+    frame.continuation = &Interpreter::OnReturn;
+    PayloadType type;
+    sol::object const value = get_payload(exec.result(), type);
+    if (type == PayloadType::PlainValue)
+    {
+        exec.result() = lua::make_object(error("missing If", "Else"));
+        return;
+    }
+    if (type == PayloadType::Match)
+    {
+        exec.result() = value;
+        return;
+    }
+
+    exec.result() = value;
+    exec.PushChild(Interpreter::Frame(frame.expr.child(0)), &Interpreter::OnReturnChild);
+}
+
+} // namespace eval
 
 } // namespace impl
 } // namespace haikan

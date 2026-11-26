@@ -22,25 +22,29 @@ template <> sol::object Interpreter::Evaluate<Keyword::D>(sol::object const&lhs,
         ? lhs : rhs;
 }
 
-template <> void Interpreter::Evaluate<Keyword::Id>(Interpreter::Stack& stack)
+namespace eval {
+
+template <> void Evaluate<Keyword::Id>(Interpreter::Execution& exec)
 {
-    stack.front().continuation = &Interpreter::OnReturn;
+    exec.frame().continuation = &Interpreter::OnReturn;
 }
 
-template <> void Interpreter::Evaluate<Keyword::Q>(Interpreter::Stack& stack)
+template <> void Evaluate<Keyword::Q>(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
+    auto& frame = exec.frame();
     auto const arity = frame.expr.arity();
     if (arity > 1)
     {
-        register_ = frame.expr.slice(1, frame.expr.size() - 1).to_object();
+        exec.result() = frame.expr.slice(1, frame.expr.size() - 1).to_object();
     }
     else
     {
-        register_ = frame.expr.child(0).to_object();
+        exec.result() = frame.expr.child(0).to_object();
     }
     frame.continuation = &Interpreter::OnReturn;
 }
+
+} // namespace eval
 
 } // namespace impl
 } // namespace haikan

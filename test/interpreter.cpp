@@ -24,6 +24,14 @@ namespace utf = boost::unit_test;
 using namespace haikan;
 using namespace haikan::impl;
 
+BOOST_AUTO_TEST_CASE(UnimplementedHigherOrderKeywordReturnsError)
+{
+    auto const nil = lua::make_object(sol::nil);
+    auto const result = Interpreter{nil, Sort}.evaluate();
+    BOOST_REQUIRE(result.is<error>());
+    BOOST_CHECK_EQUAL(result.as<error>().what, "not implemented");
+    BOOST_CHECK_EQUAL(result.as<error>().where, "Sort");
+}
 
 // Boost.Test stores each case argument until teardown. Store indices so the
 // Lua-backed samples are destroyed before their Lua state.

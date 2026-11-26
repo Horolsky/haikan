@@ -5,21 +5,33 @@
 namespace haikan {
 namespace impl {
 
-template <> void Interpreter::Evaluate<Keyword::Pipe>(Interpreter::Stack& stack)
+namespace eval {
+
+namespace {
+
+void OnPipeNext(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
-    auto const child = frame.expr.child(frame.internal_state_index);
+    auto& frame = exec.frame();
+    auto const child = frame.expr.child(frame.index);
     if (!child.empty())
     {
-        ++frame.internal_state_index;
-        frame.continuation = &Interpreter::OnResumeFrame;
-        stack.push_front(Frame(child));
+        ++frame.index;
+        exec.PushChild(Interpreter::Frame(child), &OnPipeNext);
     }
     else
     {
         frame.continuation = &Interpreter::OnReturn;
     }
 }
+
+} // namespace
+
+template <> void Evaluate<Keyword::Pipe>(Interpreter::Execution& exec)
+{
+    exec.frame().continuation = &OnPipeNext;
+}
+
+} // namespace eval
 
 } // namespace impl
 } // namespace haikan

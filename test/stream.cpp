@@ -653,6 +653,27 @@ BOOST_AUTO_TEST_CASE(NestedStreamResultsMaterializeBeforeStageResume)
     BOOST_CHECK_EQUAL(Expression(result).prettify(), "{{0,1},{0,1,2}}");
 }
 
+BOOST_AUTO_TEST_CASE(NestedMaterializationErrorCancelsSuspendedConsumers)
+{
+    Expression const failing_child = 1 | Arange | Map(Expression{});
+    for (auto const policy : {EvaluationPolicy::Eager, EvaluationPolicy::Lazy})
+    {
+        for (auto const& expression : {Count(failing_child), Each(failing_child), Fold(failing_child)})
+        {
+            auto probe = std::make_shared<Probe>();
+            auto stream = Stream::make(std::make_unique<ProbeSource>(
+                std::vector<sol::object>{
+                    lua::make_object(1), lua::make_object(2), lua::make_object(3)}, probe));
+
+            auto const result = evaluate(lua::make_object(stream), expression, policy);
+            BOOST_REQUIRE(result.is<error>());
+            BOOST_CHECK_EQUAL(result.as<error>().what, "nil stream element");
+            BOOST_CHECK_EQUAL(probe->cancellations, 1U);
+            BOOST_CHECK_EQUAL(probe->finishes, 0U);
+        }
+    }
+}
+
 BOOST_AUTO_TEST_CASE(DerivingPipelineTransfersConsumptionRights)
 {
     sol::table input = lua::create_table(1, 0);

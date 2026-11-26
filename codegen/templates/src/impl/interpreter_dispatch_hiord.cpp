@@ -23,18 +23,27 @@
 namespace haikan {
 namespace impl {
 
+namespace eval {
 
 @for keyword in data.HiOrdFns:
-template <> void Interpreter::Evaluate<Keyword::@keyword.Name>(Interpreter::Stack&);
+template <> void Evaluate<Keyword::@keyword.Name>(Interpreter::Execution&);
 @end
 
-void Interpreter::OnDispatchHiOrd(TransitionToken)
+} // namespace eval
+
+void Interpreter::OnDispatchHiOrd(Execution& exec)
 {
-    auto& frame = stack_.front();
-    switch(frame.expr.opcode())
+    auto& frame = exec.frame();
+    auto const keyword = frame.expr.opcode();
+    if (exec.result().is<error>() && keyword != Keyword::Pipe)
+    {
+        frame.continuation = &Interpreter::OnReturn;
+        return;
+    }
+    switch(keyword)
     {
 @for keyword in data.HiOrdFns:
-    case Keyword::@keyword.Name: Evaluate<Keyword::@keyword.Name>(stack_); break;
+    case Keyword::@keyword.Name: eval::Evaluate<Keyword::@keyword.Name>(exec); break;
 @end
     default: break;
     }

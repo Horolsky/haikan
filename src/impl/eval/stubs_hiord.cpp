@@ -1,37 +1,52 @@
-#include <cstdint>
+#include "haikan/error.hpp"
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/interpreter.hpp"
 
 namespace haikan {
 namespace impl {
 
-template <> void Interpreter::Evaluate<Keyword::Sort>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Find>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::FindPtr>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::FindIdx>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Min>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Max>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Argmin>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Argmax>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Recur>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Unfold>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Op>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Bind>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Fn>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Link>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Get>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::EnvLoad>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::EnvStore>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Any>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::All>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Saturate>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Tuple>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Dbg>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Eval>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Try>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Kwrd>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Prms>(Interpreter::Stack&) {}
-template <> void Interpreter::Evaluate<Keyword::Err>(Interpreter::Stack&) {}
+namespace eval {
+
+namespace {
+
+void NotImplemented(Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
+    exec.result() = lua::make_object(error("not implemented", keyword_to_str(frame.expr.opcode())));
+    frame.continuation = &Interpreter::OnReturn;
+}
+
+} // namespace
+
+template <> void Evaluate<Keyword::Sort>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Find>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::FindPtr>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::FindIdx>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Min>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Max>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Argmin>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Argmax>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Recur>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Unfold>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Op>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Bind>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Fn>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Link>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Get>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::EnvLoad>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::EnvStore>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Any>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::All>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Saturate>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Tuple>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Dbg>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Eval>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Try>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Kwrd>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Prms>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void Evaluate<Keyword::Err>(Interpreter::Execution& exec) { NotImplemented(exec); }
+
+} // namespace eval
 
 } // namespace impl
 } // namespace haikan

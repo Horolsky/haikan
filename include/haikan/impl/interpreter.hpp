@@ -36,29 +36,39 @@ enum class EvaluationPolicy
 
 class Interpreter
 {
-    // allow public pointers to state handlers but close invocation
-    struct TransitionToken {};
-
 public:
     struct Frame;
+    class Execution;
 
-    using State = void (Interpreter::*)(TransitionToken);
+    using State = void (*)(Execution&);
 
-    void OnEnter(TransitionToken);
-    void OnEvalParam(TransitionToken);
-    void OnResumeFrame(TransitionToken);
-    void OnResolveArgs(TransitionToken);
-    void OnExecute(TransitionToken);
-    void OnDispatchHiOrd(TransitionToken);
-    void OnReturn(TransitionToken);
-    void OnMaterialize(TransitionToken);
+    static void OnReturn(Execution&);
+    static void OnReturnChild(Execution&);
+    static void OnStreamPullSource(Execution&);
+    static void OnStreamFail(Execution&);
 
 private:
 
-    bool MaterializeInput(State continuation);
+    static void OnEnter(Execution&);
+    static void OnEvalParam(Execution&);
+    static void OnResumeParam(Execution&);
+    static void OnResolveArgs(Execution&);
+    static void OnExecute(Execution&);
+    static void OnDispatchHiOrd(Execution&);
+    static void OnStreamApplyStage(Execution&);
+    static void OnStreamResumeStage(Execution&);
+    static void OnStreamMaterialize(Execution&);
+    static void OnStreamMaterializeValue(Execution&);
+    static void OnStreamMaterializeEnd(Execution&);
+    static void OnStreamPopFrame(Execution&);
 
-    enum class PullStatus { Pending, Value, End, Error };
-    PullStatus Pull(Frame& frame);
+    // Return continuations for a consumer's outstanding element request.
+    struct StreamRequest
+    {
+        State on_value;
+        State on_end;
+        State on_error;
+    };
 
     void Step();
 
@@ -72,11 +82,10 @@ public:
         EncodingView expr;
         sol::object value{lua::make_object(sol::nil)};
         State continuation {&Interpreter::OnEnter};
-        std::size_t internal_state_index{0};
+        std::size_t index{0};
         struct {
             sol::object lhs{lua::make_object(sol::nil)};
             sol::object rhs{lua::make_object(sol::nil)};
-            bool resolved{false};
         } args;
 
         struct
@@ -89,17 +98,12 @@ public:
         } logging;
 
 
-        bool stream_stage_frame{false};
-        bool standalone_materialization{false};
         struct
         {
             std::unique_ptr<Stream::Consumer> consumer{};
-
             sol::object value{lua::make_object(sol::nil)};
             std::size_t stage{0};
-            bool has_value{false};
-            bool waiting_stage{false};
-            bool waiting_consumer{false};
+            StreamRequest const* request{nullptr};
         } stream;
 
 
@@ -130,13 +134,38 @@ public:
         ~Frame() = default;
     };
 
-    using Stack = std::deque<Frame>;
+    // Keyword handlers can schedule work on the current frame without driving the VM.
+    class Execution
+    {
+        friend class Interpreter;
+        explicit Execution(Interpreter& vm) : vm_(vm) {}
+
+        Interpreter& vm_;
+
+    public:
+        Frame& frame() noexcept { return vm_.stack_.front(); }
+        sol::object& result() noexcept { return vm_.register_; }
+        EvaluationPolicy policy() const noexcept { return vm_.policy_; }
+
+        Frame& PushChild(Frame child, State resume);
+        bool MaterializeInput(State continuation);
+        bool ResumeValue(State resume, State fail = &Interpreter::OnReturn);
+
+        template <State Value, State End, State Fail = &Interpreter::OnReturn>
+        void RequestElement()
+        {
+            static constexpr StreamRequest request{Value, End, Fail};
+            frame().stream.request = &request;
+            frame().continuation = &Interpreter::OnStreamPullSource;
+        }
+    };
 
     Interpreter(sol::object arg, EncodingView expr, EvalContext ctx = {},
                 EvaluationPolicy policy = EvaluationPolicy::Eager)
-        : register_{std::move(arg)}, context_{ctx}, policy_{policy}
+        : register_{std::move(arg)}, policy_{policy}
     {
         stack_.push_front(Frame{expr});
+        stack_.front().logging.log = ctx.log;
         if (not register_.valid())
         {
             register_ = lua::make_object(sol::nil);
@@ -171,17 +200,20 @@ public:
 private:
 
     sol::object register_;
-    EvalContext context_;
     EvaluationPolicy policy_;
-    Stack stack_{};
+    std::deque<Frame> stack_{};
 
     template <Keyword K>
     sol::object Evaluate(sol::object const& lhs, sol::object const& rhs) const;
 
-    // Higher Order eval
-    template <Keyword K>
-    void Evaluate(Interpreter::Stack& stack);
 };
+
+namespace eval {
+
+template <Keyword K>
+void Evaluate(Interpreter::Execution& exec);
+
+} // namespace eval
 
 } // namespace impl
 } // namespace haikan

@@ -22,20 +22,16 @@ sol::object stream_ownership_error()
 
 } // namespace
 
-void Interpreter::OnEnter(TransitionToken)
+void Interpreter::OnEnter(Execution& exec)
 {
-    auto& frame = stack_.front();
+    auto& result = exec.result();
+    auto& frame = exec.frame();
     auto const kattr = keyword_attributes(frame.expr.opcode());
-    if (!frame.stream_stage_frame)
-    {
-        frame.logging.log = stack_.size() == 1 ? context_.log : stack_[1].logging.log;
-        frame.logging.depth_offset = stack_.size() == 1 ? 0 : stack_[1].logging.depth_offset;
-    }
     if (frame.logging.log.stack)
     {
-        if (register_.is<std::shared_ptr<Stream>>())
+        if (result.is<std::shared_ptr<Stream>>())
         {
-            auto const stream = register_.as<std::shared_ptr<Stream>>();
+            auto const stream = result.as<std::shared_ptr<Stream>>();
             frame.logging.input_sequence = stream->trace();
             if (!frame.logging.input_sequence)
             {
@@ -44,7 +40,7 @@ void Interpreter::OnEnter(TransitionToken)
         }
         else
         {
-            frame.logging.input_trace = register_;
+            frame.logging.input_trace = result;
         }
     }
     State const continuation = (kattr & attr::is_hiord)
@@ -53,22 +49,29 @@ void Interpreter::OnEnter(TransitionToken)
     if (kattr & attr::accepts_stream)
     {
         // Some consumers can finish without pulling, but still require a valid stream.
-        if (register_.is<std::shared_ptr<Stream>>()
-            && register_.as<std::shared_ptr<Stream>>()->claimed())
+        if (result.is<std::shared_ptr<Stream>>()
+            && result.as<std::shared_ptr<Stream>>()->claimed())
         {
-            register_ = stream_ownership_error();
+            result = stream_ownership_error();
         }
     }
-    else if (MaterializeInput(continuation))
+    else if (exec.MaterializeInput(continuation))
     {
         return;
     }
     frame.continuation = continuation;
 }
 
-void Interpreter::OnEvalParam(TransitionToken)
+void Interpreter::OnEvalParam(Execution& exec)
 {
-    auto& frame = stack_.front();
+    auto& result = exec.result();
+    auto& frame = exec.frame();
+    if (result.is<error>()
+        && frame.expr.opcode() != Keyword::D && frame.expr.opcode() != Keyword::IsErr)
+    {
+        frame.continuation = &Interpreter::OnReturn;
+        return;
+    }
     auto const child = frame.expr.child(0);
 
 
@@ -79,107 +82,85 @@ void Interpreter::OnEvalParam(TransitionToken)
     else
     {
         frame.value = std::exchange(
-            register_, lua::make_object(sol::nil)
+            result, lua::make_object(sol::nil)
         );
 
-        frame.continuation = &Interpreter::OnResumeFrame;
-        stack_.push_front(Frame(child));
+        exec.PushChild(Frame(child), &Interpreter::OnResumeParam);
     }
 }
 
-void Interpreter::OnResumeFrame(TransitionToken)
+void Interpreter::OnResumeParam(Execution& exec)
 {
-    auto& frame = stack_.front();
-    if (frame.standalone_materialization)
+    if (exec.ResumeValue(&Interpreter::OnResumeParam))
     {
-        // Pull() suspended this boundary while evaluating a pipeline stage.
-        // A stage may itself produce a stream; finish that nested value before
-        // handing it to the stage resume callback.
-        if (MaterializeInput(&Interpreter::OnMaterialize))
-        {
-            return;
-        }
-        frame.continuation = &Interpreter::OnMaterialize;
-        return;
+        exec.frame().continuation = &Interpreter::OnResolveArgs;
     }
-    auto const kattr = keyword_attributes(frame.expr.opcode());
-    State const continuation = (kattr & attr::is_hiord)
-        ? (&Interpreter::OnDispatchHiOrd)
-        : (&Interpreter::OnResolveArgs);
-    bool const requires_materialized_result =
-        frame.stream.waiting_stage || frame.stream.waiting_consumer
-        || !(kattr & attr::accepts_stream);
-    // Check the materialized result at the same resume point as an eager child result.
-    if (requires_materialized_result && MaterializeInput(&Interpreter::OnResumeFrame))
-    {
-        return;
-    }
-    frame.continuation = continuation;
 }
 
-void Interpreter::OnResolveArgs(TransitionToken)
+void Interpreter::OnReturnChild(Execution& exec)
 {
-    auto& frame = stack_.front();
+    if (exec.ResumeValue(&Interpreter::OnReturnChild))
+    {
+        exec.frame().continuation = &Interpreter::OnReturn;
+    }
+}
+
+void Interpreter::OnResolveArgs(Execution& exec)
+{
+    auto& result = exec.result();
+    auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
     auto const kattr = keyword_attributes(frame.expr.opcode());
     if (kattr & (attr::is_literal | attr::is_preproc))
     {
-        frame.args.lhs = register_;
+        frame.args.lhs = result;
         frame.args.rhs = frame.expr.data();
-        frame.args.resolved = true;
     }
     else if (kattr & attr::is_binary)
     {
         if (!child.empty())
         {
             frame.args.lhs = frame.value;
-            frame.args.rhs = register_;
+            frame.args.rhs = result;
         }
-        else if (register_.get_type() == sol::type::table
-                 || (register_.get_type() == sol::type::userdata
-                     && !register_.is<haikan::null>()
-                     && !register_.is<error>()))
+        else if (result.get_type() == sol::type::table
+                 || (result.get_type() == sol::type::userdata
+                     && !result.is<haikan::null>()
+                     && !result.is<error>()))
         {
-            sol::table const args = register_.as<sol::table>();
+            sol::table const args = result.as<sol::table>();
             frame.args.lhs = args[1];
             frame.args.rhs = args[2];
         }
         else
         {
-            frame.args.lhs = register_;
+            frame.args.lhs = result;
             frame.args.rhs = lua::make_object(sol::nil);
         }
-        frame.args.resolved = true;
+    }
+    else
+    {
+        frame.args.lhs = result;
     }
 
     frame.continuation = &Interpreter::OnExecute;
 }
 
-void Interpreter::OnExecute(TransitionToken)
+void Interpreter::OnExecute(Execution& exec)
 {
-    auto& frame = stack_.front();
+    auto& result = exec.result();
+    auto& frame = exec.frame();
     frame.continuation = &Interpreter::OnReturn;
 
-    sol::object lhs, rhs;
-    if (frame.args.resolved)
-    {
-        lhs = frame.args.lhs;
-        rhs = frame.args.rhs;
-    }
-    else
-    {
-        lhs = register_;
-        rhs = lua::make_object(sol::nil);
-    }
-
-    // handle error
+    auto const& lhs = frame.args.lhs;
+    auto const& rhs = frame.args.rhs;
 
     Keyword const k = frame.expr.opcode();
     auto const kattr = keyword_attributes(k);
 
     if (kattr & attr::is_operator)
     {
-        register_ = OperatorRegistry::get(lhs, rhs)
+        result = OperatorRegistry::get(lhs, rhs)
             .map([&](OperatorTable op){ return op.apply(k, lhs, rhs); })
             .value_or_eval([k](){
                 return lua::make_object(error("invalid operands", keyword_to_str(k)));
@@ -187,18 +168,19 @@ void Interpreter::OnExecute(TransitionToken)
     }
     else
     {
-        register_ = Dispatch(k, lhs, rhs);
+        result = exec.vm_.Dispatch(k, lhs, rhs);
     }
 }
 
 
-void Interpreter::OnReturn(TransitionToken)
+void Interpreter::OnReturn(Execution& exec)
 {
-    auto& frame = stack_.front();
-    bool const boundary = policy_ == EvaluationPolicy::Eager || stack_.size() == 1;
-    if (boundary && register_.is<std::shared_ptr<Stream>>())
+    auto& result = exec.result();
+    auto& frame = exec.frame();
+    bool const boundary = exec.policy() == EvaluationPolicy::Eager || exec.vm_.stack_.size() == 1;
+    if (boundary && result.is<std::shared_ptr<Stream>>())
     {
-        MaterializeInput(&Interpreter::OnReturn);
+        exec.MaterializeInput(&Interpreter::OnReturn);
         return;
     }
 
@@ -207,196 +189,183 @@ void Interpreter::OnReturn(TransitionToken)
     if (frame.logging.log.stack && !(kattr & (attr::is_literal | attr::is_const | attr::is_quote)))
     {
         EvalLog::Record record{
-            Expression(frame.expr.freeze()), frame.logging.input_trace, register_,
+            Expression(frame.expr.freeze()), frame.logging.input_trace, result,
             frame.logging.depth_offset + frame.expr.depth_offset(),
             frame.logging.input_sequence, nullptr, frame.logging.deferred_children};
-        if (register_.is<std::shared_ptr<Stream>>())
+        if (result.is<std::shared_ptr<Stream>>())
         {
-            auto const stream = register_.as<std::shared_ptr<Stream>>();
+            auto const stream = result.as<std::shared_ptr<Stream>>();
             record.result_sequence = k == Keyword::Arange
                 ? stream->trace_source() : stream->trace();
             record.result = lua::make_object(sol::nil);
         }
         frame.logging.log.stack->push_back(std::move(record));
     }
-    stack_.pop_front();
+    exec.vm_.stack_.pop_front();
 }
 
-void Interpreter::OnMaterialize(TransitionToken)
+Interpreter::Frame& Interpreter::Execution::PushChild(Frame child, State const resume)
 {
-    auto& frame = stack_.front();
-    for (;;)
+    auto& parent = frame();
+    child.logging.log = parent.logging.log;
+    child.logging.depth_offset = parent.logging.depth_offset;
+    parent.continuation = resume;
+    vm_.stack_.push_front(std::move(child));
+    return frame();
+}
+
+bool Interpreter::Execution::ResumeValue(State const resume, State const fail)
+{
+    if (result().is<error>())
     {
-        PullStatus const status = Pull(frame);
-        if (status == PullStatus::Pending)
-        {
-            return;
-        }
-        if (status == PullStatus::Error)
-        {
-            if (frame.standalone_materialization)
-            {
-                stack_.pop_front();
-                return;
-            }
-            frame.continuation = &Interpreter::OnReturn;
-            return;
-        }
-        if (status == PullStatus::End)
-        {
-            register_ = frame.value;
-            frame.stream.consumer.reset();
-            if (frame.standalone_materialization)
-            {
-                stack_.pop_front();
-                return;
-            }
-            frame.continuation = &Interpreter::OnReturn;
-            return;
-        }
-        frame.value.as<sol::table>()[++frame.internal_state_index] = register_;
+        frame().continuation = fail;
+        return false;
     }
+    // A lazy stream result can suspend the same handler again while it materializes.
+    return !MaterializeInput(resume);
 }
 
-bool Interpreter::MaterializeInput(State const continuation)
+bool Interpreter::Execution::MaterializeInput(State const continuation)
 {
-    if (!register_.is<std::shared_ptr<Stream>>())
+    if (!result().is<std::shared_ptr<Stream>>())
     {
         return false;
     }
 
-    auto& consumer = stack_.front();
-    consumer.continuation = continuation;
-    auto cursor = register_.as<std::shared_ptr<Stream>>()->claim();
+    auto cursor = result().as<std::shared_ptr<Stream>>()->claim();
     if (!cursor)
     {
-        register_ = stream_ownership_error();
+        result() = stream_ownership_error();
+        frame().continuation = continuation;
         return true;
     }
-    Frame boundary{EncodingView(), &Interpreter::OnMaterialize};
+
+    Frame boundary{EncodingView{}, &Interpreter::OnStreamMaterialize};
     boundary.stream.consumer = std::move(cursor);
     boundary.value = lua::create_table(0, 0);
-    boundary.logging.log = consumer.logging.log;
-    boundary.logging.depth_offset = consumer.logging.depth_offset;
-    boundary.standalone_materialization = true;
-    stack_.push_front(std::move(boundary));
+    PushChild(std::move(boundary), continuation);
     return true;
 }
 
+void Interpreter::OnStreamMaterialize(Execution& exec)
+{
+    exec.RequestElement<&Interpreter::OnStreamMaterializeValue, &Interpreter::OnStreamMaterializeEnd,
+                   &Interpreter::OnStreamPopFrame>();
+}
+
+void Interpreter::OnStreamMaterializeValue(Execution& exec)
+{
+    auto& frame = exec.frame();
+    frame.value.as<sol::table>()[++frame.index] = exec.result();
+    frame.continuation = &Interpreter::OnStreamPullSource;
+}
+
+void Interpreter::OnStreamMaterializeEnd(Execution& exec)
+{
+    exec.result() = std::move(exec.frame().value);
+    exec.vm_.stack_.pop_front();
+}
+
+void Interpreter::OnStreamPopFrame(Execution& exec)
+{
+    exec.vm_.stack_.pop_front();
+}
 
 void Interpreter::Step()
 {
-    auto& frame = stack_.front();
-    if (register_.is<error>() && !frame.standalone_materialization
-        && frame.continuation != &Interpreter::OnEnter && frame.continuation != &Interpreter::OnReturn)
-    {
-        auto const keyword = frame.expr.opcode();
-        // Pipe routes the error to later steps so a handler can still see it.
-        // D and IsErr handle input errors, not failures in their own operands.
-        if ((frame.continuation == &Interpreter::OnEvalParam
-             || frame.continuation == &Interpreter::OnResolveArgs
-             || frame.continuation == &Interpreter::OnExecute)
-            && (keyword == Keyword::D || keyword == Keyword::IsErr))
-        {
-            // These keywords explicitly inspect an error received as input.
-        }
-        else if (keyword != Keyword::Pipe)
-        {
-            if (frame.stream.consumer)
-            {
-                frame.stream.consumer->cancel();
-            }
-            frame.continuation = &Interpreter::OnReturn;
-        }
-    }
-    (this->*frame.continuation)(TransitionToken{});
+    Execution exec(*this);
+    exec.frame().continuation(exec);
 }
 
-Interpreter::PullStatus Interpreter::Pull(Frame& frame)
+void Interpreter::OnStreamPullSource(Execution& exec)
 {
-    auto const fail = [&]() {
-        frame.stream.consumer->cancel();
-        frame.stream.has_value = false;
-        return PullStatus::Error;
-    };
-    auto const fail_nil = [&]() {
-        register_ = lua::make_object(error("nil stream element", "Stream"));
-        return fail();
-    };
-
-    auto const& stages = frame.stream.consumer->stages();
-
-    // Retry when a stage filters out the current value without suspending.
-    for (;;)
+    auto& result = exec.result();
+    auto& frame = exec.frame();
+    auto& stream = frame.stream;
+    auto pulled = stream.consumer->pull();
+    if (!pulled)
     {
-        if (frame.stream.waiting_stage)
-        {
-            frame.stream.waiting_stage = false;
-            StreamStage const& stage = stages[frame.stream.stage - 1];
-            if (register_.is<error>())
-            {
-                return fail();
-            }
-            if (!stage.resume(frame.stream.value, register_))
-            {
-                if (register_.is<error>())
-                {
-                    return fail();
-                }
-                frame.stream.has_value = false;
-                frame.stream.stage = 0;
-                continue;
-            }
-            if (frame.stream.value == sol::nil)
-            {
-                return fail_nil();
-            }
-            if (stage.trace)
-            {
-                stage.trace->values.push_back(frame.stream.value);
-            }
-        }
-
-        if (!frame.stream.has_value)
-        {
-            boost::optional<sol::object> pulled = frame.stream.consumer->pull();
-            if (!pulled)
-            {
-                return PullStatus::End;
-            }
-            frame.stream.value = std::move(pulled.value());
-            frame.stream.has_value = true;
-            frame.stream.stage = 0;
-            if (frame.stream.value == sol::nil)
-            {
-                return fail_nil();
-            }
-            if (frame.stream.value.is<error>())
-            {
-                register_ = frame.stream.value;
-                return fail();
-            }
-        }
-
-        if (frame.stream.stage < stages.size())
-        {
-            StreamStage const& stage = stages[frame.stream.stage++];
-            register_ = frame.stream.value;
-            frame.stream.waiting_stage = true;
-            frame.continuation = &Interpreter::OnResumeFrame;
-            stack_.push_front(Frame(EncodingView(*stage.expression)));
-            auto& child = stack_.front();
-            child.stream_stage_frame = true;
-            child.logging.log = stage.log.stack ? stage.log : frame.logging.log;
-            child.logging.depth_offset = stage.depth;
-            return PullStatus::Pending;
-        }
-
-        register_ = frame.stream.value;
-        frame.stream.has_value = false;
-        frame.stream.stage = 0;
-        return PullStatus::Value;
+        frame.continuation = stream.request->on_end;
+        return;
     }
+
+    if (*pulled == sol::nil)
+    {
+        result = lua::make_object(error("nil stream element", "Stream"));
+        frame.continuation = &Interpreter::OnStreamFail;
+        return;
+    }
+    if (pulled->is<error>())
+    {
+        result = std::move(*pulled);
+        frame.continuation = &Interpreter::OnStreamFail;
+        return;
+    }
+
+    stream.value = std::move(*pulled);
+    stream.stage = 0;
+    frame.continuation = &Interpreter::OnStreamApplyStage;
+}
+
+void Interpreter::OnStreamApplyStage(Execution& exec)
+{
+    auto& result = exec.result();
+    auto& frame = exec.frame();
+    auto& stream = frame.stream;
+    auto const& stages = stream.consumer->stages();
+    if (stream.stage == stages.size())
+    {
+        result = std::move(stream.value);
+        frame.continuation = stream.request->on_value;
+        return;
+    }
+
+    auto const& stage = stages[stream.stage];
+    result = stream.value;
+    auto& child = exec.PushChild(Frame(EncodingView(*stage.expression)), &Interpreter::OnStreamResumeStage);
+    if (stage.log.stack)
+    {
+        child.logging.log = stage.log;
+    }
+    child.logging.depth_offset = stage.depth;
+}
+
+void Interpreter::OnStreamResumeStage(Execution& exec)
+{
+    auto& result = exec.result();
+    if (!exec.ResumeValue(&Interpreter::OnStreamResumeStage, &Interpreter::OnStreamFail))
+    {
+        return;
+    }
+
+    auto& frame = exec.frame();
+    auto& stream = frame.stream;
+    auto const& stage = stream.consumer->stages()[stream.stage];
+    if (!stage.resume(stream.value, result))
+    {
+        frame.continuation = result.is<error>()
+            ? &Interpreter::OnStreamFail : &Interpreter::OnStreamPullSource;
+        return;
+    }
+    if (stream.value == sol::nil)
+    {
+        result = lua::make_object(error("nil stream element", "Stream"));
+        frame.continuation = &Interpreter::OnStreamFail;
+        return;
+    }
+    if (stage.trace)
+    {
+        stage.trace->values.push_back(stream.value);
+    }
+    ++stream.stage;
+    frame.continuation = &Interpreter::OnStreamApplyStage;
+}
+
+void Interpreter::OnStreamFail(Execution& exec)
+{
+    auto& frame = exec.frame();
+    frame.stream.consumer->cancel();
+    frame.continuation = frame.stream.request->on_error;
 }
 
 

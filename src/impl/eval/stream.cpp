@@ -100,75 +100,61 @@ sol::object make_arange_stream(sol::object const& value)
 
 } // namespace
 
-template <> void Interpreter::Evaluate<Keyword::Arange>(Interpreter::Stack& stack)
+namespace eval {
+
+namespace {
+
+void OnStreamFirstValue(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
-    register_ = make_arange_stream(register_);
+    auto& frame = exec.frame();
+    frame.stream.consumer->cancel();
     frame.continuation = &Interpreter::OnReturn;
 }
 
-template <> void Interpreter::Evaluate<Keyword::First>(Interpreter::Stack& stack)
+void OnStreamFirstEnd(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
-    if (!frame.stream.consumer)
-    {
-        frame.stream.consumer = Stream::make_and_claim(register_);
-    }
+    exec.result() = lua::make_object(haikan::null{});
+    exec.frame().continuation = &Interpreter::OnReturn;
+}
 
-    if (!frame.stream.consumer)
-    {
-        register_ = lua::make_object(haikan::null{});
-        frame.continuation = &Interpreter::OnReturn;
-        return;
-    }
+} // namespace
 
-    PullStatus const status = Pull(frame);
-    if (status == PullStatus::Pending)
-    {
-        return;
-    }
-    if (status == PullStatus::End)
-    {
-        register_ = lua::make_object(haikan::null{});
-    }
-    if (status != PullStatus::Error)
-    {
-        frame.stream.consumer->cancel();
-    }
+template <> void Evaluate<Keyword::Arange>(Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
+    exec.result() = make_arange_stream(exec.result());
     frame.continuation = &Interpreter::OnReturn;
 }
 
-template <> void Interpreter::Evaluate<Keyword::ToList>(Interpreter::Stack& stack)
+template <> void Evaluate<Keyword::First>(Interpreter::Execution& exec)
 {
-    auto& frame = stack.front();
-    if (register_.is<error>())
+    auto& frame = exec.frame();
+    frame.stream.consumer = Stream::make_and_claim(exec.result());
+    if (!frame.stream.consumer)
     {
-        frame.continuation = &Interpreter::OnReturn;
+        frame.continuation = &OnStreamFirstEnd;
         return;
     }
-    if (register_.get_type() == sol::type::table && !frame.stream.consumer)
+    exec.RequestElement<&OnStreamFirstValue, &OnStreamFirstEnd>();
+}
+
+template <> void Evaluate<Keyword::ToList>(Interpreter::Execution& exec)
+{
+    if (exec.MaterializeInput(&Interpreter::OnReturn))
     {
-        frame.continuation = &Interpreter::OnReturn;
         return;
     }
 
-    if (!frame.stream.consumer && !register_.is<std::shared_ptr<Stream>>())
+    if (exec.result().get_type() != sol::type::table)
     {
         sol::table output = lua::create_table(1, 0);
-        output[1] = register_ == sol::nil ? lua::make_object(haikan::null{}) : register_;
-        register_ = output;
-        frame.continuation = &Interpreter::OnReturn;
-        return;
+        output[1] = exec.result() == sol::nil ? lua::make_object(haikan::null{}) : exec.result();
+        exec.result() = output;
     }
-
-    if (!frame.stream.consumer)
-    {
-        frame.stream.consumer = register_.as<std::shared_ptr<Stream>>()->claim();
-        frame.value = lua::create_table(0, 0);
-        frame.internal_state_index = 0;
-    }
-    frame.continuation = &Interpreter::OnMaterialize;
+    exec.frame().continuation = &Interpreter::OnReturn;
 }
+
+} // namespace eval
 
 } // namespace impl
 } // namespace haikan
