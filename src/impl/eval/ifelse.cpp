@@ -120,7 +120,7 @@ void OnClauseCondition(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void Evaluate<Keyword::If>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::If>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     PayloadType type;
@@ -135,7 +135,7 @@ template <> void Evaluate<Keyword::If>(Interpreter::Execution& exec)
     exec.Push(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
 }
 
-template <> void Evaluate<Keyword::Elif>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Elif>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.Next(&Interpreter::OnReturn);
@@ -156,7 +156,7 @@ template <> void Evaluate<Keyword::Elif>(Interpreter::Execution& exec)
     exec.Push(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
 }
 
-template <> void Evaluate<Keyword::Else>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Else>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.Next(&Interpreter::OnReturn);

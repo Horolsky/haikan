@@ -26,9 +26,9 @@ void OnPipeNext(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void Evaluate<Keyword::Pipe>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Pipe>(Interpreter::Execution& exec)
 {
-    exec.Next(&OnPipeNext);
+    OnPipeNext(exec);
 }
 
 } // namespace eval

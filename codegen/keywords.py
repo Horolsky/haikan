@@ -143,6 +143,8 @@ class Keyword:
             attrs.add('is_internal')
         if 'accepts-stream' in self.Tags:
             attrs.add('accepts_stream')
+        if 'accepts-error' in self.Tags:
+            attrs.add('accepts_error')
 
         return ' | '.join(sorted(list(attrs)))
 

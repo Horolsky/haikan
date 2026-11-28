@@ -7,6 +7,7 @@
 #pragma once
 
 #include <boost/describe.hpp>
+#include <cstdint>
 #include <memory>
 
 
@@ -34,25 +35,25 @@ public:
     struct Frame;
     class Execution;
 
-    using State = void (*)(Execution&);
+    using Transition = void(Execution&);
+    using State = Transition*;
 
-    static void OnReturn(Execution&);
-    static void OnReturnChild(Execution&);
-    static void OnStreamPullSource(Execution&);
-    static void OnStreamFail(Execution&);
+    static Transition OnReturn;
+    static Transition OnReturnChild;
+    static Transition OnStreamPullSource;
+    static Transition OnStreamFail;
 
 private:
 
-    static void OnEnter(Execution&);
-    static void OnEvalParam(Execution&);
-    static void OnResumeParam(Execution&);
-    static void OnExecute(Execution&);
-    static void OnDispatchHiOrd(Execution&);
-    static void OnStreamApplyStage(Execution&);
-    static void OnStreamResumeStage(Execution&);
-    static void OnStreamMaterializeValue(Execution&);
-    static void OnStreamMaterializeEnd(Execution&);
-    static void OnStreamPopFrame(Execution&);
+    static Transition OnEnter;
+    static Transition OnEvalInput;
+    static Transition OnExecute;
+    static Transition OnDispatchHiOrd;
+    static Transition OnStreamApplyStage;
+    static Transition OnStreamResumeStage;
+    static Transition OnStreamMaterializeValue;
+    static Transition OnStreamMaterializeEnd;
+    static Transition OnStreamPopFrame;
 
     // Return continuations for a consumer's outstanding element request.
     struct StreamRequest
@@ -71,14 +72,20 @@ public:
     struct Frame
     {
         std::shared_ptr<Encoding const> owned_expr{};
-        EncodingView expr;
+        EncodingView const expr;
         sol::object value{lua::make_object(sol::nil)};
     private:
         friend class Interpreter;
         friend class Execution;
+        // Immutable metadata for the lifetime of this expression frame.
+        Keyword const opcode_{expr.opcode()};
+        std::uint32_t const attributes_{keyword_attributes(opcode_)};
         State continuation {&Interpreter::OnEnter};
 
     public:
+        Keyword opcode() const noexcept { return opcode_; }
+        std::uint32_t attributes() const noexcept { return attributes_; }
+
         std::size_t index{0};
 
         struct
@@ -123,7 +130,7 @@ public:
         Frame(Frame const&) = delete;
         Frame(Frame &&) = default;
         Frame& operator=(Frame const&) = delete;
-        Frame& operator=(Frame &&) = default;
+        Frame& operator=(Frame &&) = delete;
         ~Frame() = default;
     };
 
@@ -197,7 +204,7 @@ private:
 namespace eval {
 
 template <Keyword K>
-void Evaluate(Interpreter::Execution& exec);
+Interpreter::Transition OnEvaluate;
 
 } // namespace eval
 

@@ -26,7 +26,7 @@ void Interpreter::OnEnter(Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
-    auto const kattr = keyword_attributes(frame.expr.opcode());
+    auto const kattr = frame.attributes();
     if (frame.logging.log.stack)
     {
         if (result.is<std::shared_ptr<Stream>>())
@@ -43,9 +43,6 @@ void Interpreter::OnEnter(Execution& exec)
             frame.logging.input_trace = result;
         }
     }
-    State const continuation = (kattr & attr::is_hiord)
-        ? &Interpreter::OnDispatchHiOrd
-        : &Interpreter::OnEvalParam;
     if (kattr & attr::accepts_stream)
     {
         // Some consumers can finish without pulling, but still require a valid stream.
@@ -55,25 +52,30 @@ void Interpreter::OnEnter(Execution& exec)
             result = stream_ownership_error();
         }
     }
-    else if (exec.MaterializeInput(continuation) == TransitionResult::Scheduled)
+    else if (exec.MaterializeInput(&Interpreter::OnEvalInput) == TransitionResult::Scheduled)
     {
         return;
     }
-    exec.Next(continuation);
+    OnEvalInput(exec);
 }
 
-void Interpreter::OnEvalParam(Execution& exec)
+void Interpreter::OnEvalInput(Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
-    if (result.is<error>()
-        && frame.expr.opcode() != Keyword::D && frame.expr.opcode() != Keyword::IsErr)
+    auto const kattr = frame.attributes();
+    if (!(kattr & attr::accepts_error) && result.is<error>())
     {
         exec.Next(&Interpreter::OnReturn);
         return;
     }
-    auto const child = frame.expr.child(0);
+    if (kattr & attr::is_hiord)
+    {
+        OnDispatchHiOrd(exec);
+        return;
+    }
 
+    auto const child = frame.expr.child(0);
 
     if (child.empty())
     {
@@ -85,15 +87,7 @@ void Interpreter::OnEvalParam(Execution& exec)
             result, lua::make_object(sol::nil)
         );
 
-        exec.Push(Frame(child), &Interpreter::OnResumeParam);
-    }
-}
-
-void Interpreter::OnResumeParam(Execution& exec)
-{
-    if (exec.ResumeValue(&Interpreter::OnResumeParam) == TransitionResult::Ready)
-    {
-        exec.Next(&Interpreter::OnExecute);
+        exec.Push(Frame(child), &Interpreter::OnExecute);
     }
 }
 
@@ -110,10 +104,15 @@ void Interpreter::OnExecute(Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
-    exec.Next(&Interpreter::OnReturn);
     auto const child = frame.expr.child(0);
-    Keyword const k = frame.expr.opcode();
-    auto const kattr = keyword_attributes(k);
+    // A child result is not an incoming argument, even for accepts_error keywords.
+    if (!child.empty() && exec.ResumeValue(&Interpreter::OnExecute) == TransitionResult::Scheduled)
+    {
+        return;
+    }
+    exec.Next(&Interpreter::OnReturn);
+    Keyword const k = frame.opcode();
+    auto const kattr = frame.attributes();
 
     sol::object lhs = result;
     sol::object rhs = lua::make_object(haikan::null{});
@@ -168,8 +167,8 @@ void Interpreter::OnReturn(Execution& exec)
         return;
     }
 
-    Keyword const k = frame.expr.opcode();
-    auto const kattr = keyword_attributes(k);
+    Keyword const k = frame.opcode();
+    auto const kattr = frame.attributes();
     if (frame.logging.log.stack && !(kattr & (attr::is_literal | attr::is_const | attr::is_quote)))
     {
         EvalLog::Record record{

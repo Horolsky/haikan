@@ -1594,7 +1594,7 @@ keyword_groups:
           [2,4,8,42] | Saturate(42, Mod(2)|0) ↦ false
 
       - name: Pipe
-        tags: [accepts-stream]
+        tags: [accepts-stream, accepts-error]
         signature: Variadic
         brief: Pipe functions in left-to-right composition
         domain: any
@@ -1803,6 +1803,7 @@ keyword_groups:
     keywords:
 
       - name: D
+        tags: [accepts-error]
         aliases: [ Default ]
         brief: Return x if not null, else return default value
         domain: [any, any]
@@ -1813,6 +1814,7 @@ keyword_groups:
           13 | Default(42) ↦ 13
 
       - name: IsErr
+        tags: [accepts-error]
         codomain: bool
         aliases: [ IsError ]
         brief: Test the argument is Err expression

@@ -8,6 +8,7 @@
 #include <boost/test/data/test_case.hpp>
 
 #include <boost/variant2.hpp>
+#include <utility>
 
 
 #include "haikan/keywords.hpp"
@@ -23,6 +24,26 @@
 namespace utf = boost::unit_test;
 using namespace haikan;
 using namespace haikan::impl;
+
+BOOST_AUTO_TEST_CASE(FrameMetadataIsInvariant)
+{
+    Expression const expression = Map(Add(1));
+    Interpreter::Frame borrowed{expression.encoding_view()};
+    BOOST_CHECK(borrowed.opcode() == Keyword::Map);
+    BOOST_CHECK_EQUAL(borrowed.attributes(), keyword_attributes(Keyword::Map));
+
+    Interpreter::Frame owned{Encoding(Keyword::Pipe)};
+    Interpreter::Frame moved{std::move(owned)};
+    BOOST_CHECK(moved.opcode() == Keyword::Pipe);
+    BOOST_CHECK(moved.expr.opcode() == moved.opcode());
+    BOOST_CHECK_EQUAL(moved.attributes(), keyword_attributes(Keyword::Pipe));
+    BOOST_CHECK((moved.attributes() & attr::accepts_error) != 0);
+    BOOST_CHECK((moved.attributes() & attr::accepts_stream) != 0);
+
+    Interpreter::Frame synthetic;
+    BOOST_CHECK(synthetic.opcode() == Keyword::Undefined);
+    BOOST_CHECK_EQUAL(synthetic.attributes(), 0U);
+}
 
 BOOST_AUTO_TEST_CASE(UnimplementedHigherOrderKeywordReturnsError)
 {

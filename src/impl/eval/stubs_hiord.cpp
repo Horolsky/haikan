@@ -9,42 +9,42 @@ namespace eval {
 
 namespace {
 
-void NotImplemented(Interpreter::Execution& exec)
+void OnNotImplemented(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
-    exec.result() = lua::make_object(error("not implemented", keyword_to_str(frame.expr.opcode())));
+    exec.result() = lua::make_object(error("not implemented", keyword_to_str(frame.opcode())));
     exec.Next(&Interpreter::OnReturn);
 }
 
 } // namespace
 
-template <> void Evaluate<Keyword::Sort>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Find>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::FindPtr>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::FindIdx>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Min>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Max>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Argmin>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Argmax>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Recur>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Unfold>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Op>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Bind>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Fn>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Link>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Get>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::EnvLoad>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::EnvStore>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Any>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::All>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Saturate>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Tuple>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Dbg>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Eval>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Try>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Kwrd>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Prms>(Interpreter::Execution& exec) { NotImplemented(exec); }
-template <> void Evaluate<Keyword::Err>(Interpreter::Execution& exec) { NotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Sort>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Find>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::FindPtr>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::FindIdx>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Min>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Max>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Argmin>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Argmax>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Recur>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Unfold>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Op>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Bind>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Fn>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Link>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Get>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::EnvLoad>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::EnvStore>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Any>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::All>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Saturate>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Tuple>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Dbg>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Eval>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Try>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Kwrd>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Prms>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Err>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
 
 } // namespace eval
 

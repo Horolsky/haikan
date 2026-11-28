@@ -19,6 +19,7 @@
 #include <cstdint>
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/interpreter.hpp"
+#include "haikan/error.hpp"
 
 namespace haikan {
 namespace impl {
@@ -26,26 +27,23 @@ namespace impl {
 namespace eval {
 
 @for keyword in data.HiOrdFns:
-template <> void Evaluate<Keyword::@keyword.Name>(Interpreter::Execution&);
+template <> Interpreter::Transition OnEvaluate<Keyword::@keyword.Name>;
 @end
 
 } // namespace eval
 
 void Interpreter::OnDispatchHiOrd(Execution& exec)
 {
-    auto& frame = exec.frame();
-    auto const keyword = frame.expr.opcode();
-    if (exec.result().is<error>() && keyword != Keyword::Pipe)
-    {
-        exec.Next(&Interpreter::OnReturn);
-        return;
-    }
+    auto const keyword = exec.frame().opcode();
     switch(keyword)
     {
 @for keyword in data.HiOrdFns:
-    case Keyword::@keyword.Name: eval::Evaluate<Keyword::@keyword.Name>(exec); break;
+    case Keyword::@keyword.Name: eval::OnEvaluate<Keyword::@keyword.Name>(exec); break;
 @end
-    default: break;
+    default:
+        exec.result() = lua::make_object(error("keyword not found", "execute"));
+        exec.Next(&Interpreter::OnReturn);
+        break;
     }
 }
 

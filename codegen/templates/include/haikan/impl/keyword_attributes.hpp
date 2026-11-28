@@ -49,6 +49,8 @@ constexpr std::uint32_t is_no_eval     = 1 << 20;
 constexpr std::uint32_t is_internal    = 1 << 21;
 // Consumes or forwards a single-pass stream without materializing it first.
 constexpr std::uint32_t accepts_stream = 1 << 22;
+// Accepts an incoming error value instead of propagating it unchanged.
+constexpr std::uint32_t accepts_error  = 1 << 23;
 }
 
 

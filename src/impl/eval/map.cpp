@@ -102,7 +102,7 @@ void OnStreamEachEnd(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void Evaluate<Keyword::Map>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Map>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
@@ -129,7 +129,7 @@ template <> void Evaluate<Keyword::Map>(Interpreter::Execution& exec)
     exec.Next(&Interpreter::OnReturn);
 }
 
-template <> void Evaluate<Keyword::Filter>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Filter>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
@@ -156,7 +156,7 @@ template <> void Evaluate<Keyword::Filter>(Interpreter::Execution& exec)
     exec.Next(&Interpreter::OnReturn);
 }
 
-template <> void Evaluate<Keyword::Count>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Count>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     if (HAIKAN_UNLIKELY(frame.expr.child(0).empty()))
@@ -175,7 +175,7 @@ template <> void Evaluate<Keyword::Count>(Interpreter::Execution& exec)
     exec.RequestElement<&OnStreamCountValue, &OnStreamCountEnd>();
 }
 
-template <> void Evaluate<Keyword::Each>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Each>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer = Stream::make_and_claim(exec.result());

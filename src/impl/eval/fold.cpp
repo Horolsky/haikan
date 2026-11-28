@@ -11,7 +11,7 @@ namespace eval {
 
 namespace {
 
-void OnStreamFoldValue(Interpreter::Execution& exec);
+Interpreter::Transition OnStreamFoldValue;
 
 void OnStreamFoldEnd(Interpreter::Execution& exec)
 {
@@ -26,7 +26,7 @@ void OnStreamFoldEmpty(Interpreter::Execution& exec)
     exec.Next(&Interpreter::OnReturn);
 }
 
-void ContinueFold(Interpreter::Execution& exec)
+void OnStreamFoldAccumulate(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.value = exec.result();
@@ -48,7 +48,7 @@ void OnStreamFoldResult(Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnStreamFoldResult, &Interpreter::OnStreamFail) == TransitionResult::Ready)
     {
-        ContinueFold(exec);
+        OnStreamFoldAccumulate(exec);
     }
 }
 
@@ -62,14 +62,9 @@ void OnStreamFoldValue(Interpreter::Execution& exec)
     exec.Push(Interpreter::Frame(frame.expr.child(0)), &OnStreamFoldResult);
 }
 
-void OnStreamFoldFirst(Interpreter::Execution& exec)
-{
-    ContinueFold(exec);
-}
-
 } // namespace
 
-template <> void Evaluate<Keyword::Fold>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Fold>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer = Stream::make_and_claim(exec.result());
@@ -79,7 +74,7 @@ template <> void Evaluate<Keyword::Fold>(Interpreter::Execution& exec)
         exec.Next(&Interpreter::OnReturn);
         return;
     }
-    exec.RequestElement<&OnStreamFoldFirst, &OnStreamFoldEmpty>();
+    exec.RequestElement<&OnStreamFoldAccumulate, &OnStreamFoldEmpty>();
 }
 
 } // namespace eval

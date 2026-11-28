@@ -372,6 +372,19 @@ BOOST_AUTO_TEST_CASE(MaterializationErrorSurvivesDownstreamKeywords)
     BOOST_REQUIRE(inspected.is<bool>());
     BOOST_CHECK(inspected.as<bool>());
 
+    auto const direct_inspected = evaluate(nil, failing_map | IsErr);
+    BOOST_REQUIRE(direct_inspected.is<bool>());
+    BOOST_CHECK(direct_inspected.as<bool>());
+
+    auto const initial_error = evaluate(upstream, Add(1));
+    BOOST_REQUIRE(initial_error.is<error>());
+    BOOST_CHECK_EQUAL(initial_error.as<error>().what, expected.what);
+    BOOST_CHECK_EQUAL(initial_error.as<error>().where, expected.where);
+
+    auto const initial_recovered = evaluate(upstream, D(42) | Add(1));
+    BOOST_REQUIRE(initial_recovered.is<lua_Integer>());
+    BOOST_CHECK_EQUAL(initial_recovered.as<lua_Integer>(), 43);
+
     auto const recovered = evaluate(nil, failing_map | D(42) | Add(1));
     BOOST_REQUIRE(recovered.is<lua_Integer>());
     BOOST_CHECK_EQUAL(recovered.as<lua_Integer>(), 43);
@@ -382,6 +395,11 @@ BOOST_AUTO_TEST_CASE(MaterializationErrorSurvivesDownstreamKeywords)
         BOOST_REQUIRE(operand.is<error>());
         BOOST_CHECK_EQUAL(operand.as<error>().what, expected.what);
         BOOST_CHECK_EQUAL(operand.as<error>().where, expected.where);
+
+        auto const failed_recovery = evaluate(upstream, expression);
+        BOOST_REQUIRE(failed_recovery.is<error>());
+        BOOST_CHECK_EQUAL(failed_recovery.as<error>().what, expected.what);
+        BOOST_CHECK_EQUAL(failed_recovery.as<error>().where, expected.where);
     }
 }
 

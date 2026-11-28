@@ -24,12 +24,12 @@ template <> sol::object Interpreter::Evaluate<Keyword::D>(sol::object const&lhs,
 
 namespace eval {
 
-template <> void Evaluate<Keyword::Id>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Id>(Interpreter::Execution& exec)
 {
     exec.Next(&Interpreter::OnReturn);
 }
 
-template <> void Evaluate<Keyword::Q>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Q>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const arity = frame.expr.arity();

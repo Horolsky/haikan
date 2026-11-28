@@ -48,6 +48,8 @@ constexpr std::uint32_t is_no_eval     = 1 << 20;
 constexpr std::uint32_t is_internal    = 1 << 21;
 // Consumes or forwards a single-pass stream without materializing it first.
 constexpr std::uint32_t accepts_stream = 1 << 22;
+// Accepts an incoming error value instead of propagating it unchanged.
+constexpr std::uint32_t accepts_error  = 1 << 23;
 }
 
 
@@ -196,7 +198,7 @@ constexpr std::uint32_t keyword_attributes(Keyword const& oc)
     case Keyword::Any: return is_hiord | is_no_eval | is_predicate | is_variadic;
     case Keyword::All: return is_hiord | is_no_eval | is_predicate | is_variadic;
     case Keyword::Saturate: return is_hiord | is_no_eval | is_predicate | is_variadic;
-    case Keyword::Pipe: return accepts_stream | is_hiord | is_no_eval | is_pipe | is_variadic;
+    case Keyword::Pipe: return accepts_error | accepts_stream | is_hiord | is_no_eval | is_pipe | is_variadic;
     case Keyword::Tuple: return is_hiord | is_no_eval | is_variadic;
     case Keyword::Juxt: return is_hiord | is_juxt | is_no_eval | is_variadic;
     case Keyword::Flip: return is_binary | is_hiord | is_no_eval;
@@ -209,8 +211,8 @@ constexpr std::uint32_t keyword_attributes(Keyword const& oc)
     case Keyword::If: return is_hiord | is_no_eval | is_variadic;
     case Keyword::Elif: return is_hiord | is_no_eval | is_variadic;
     case Keyword::Else: return is_binary | is_hiord | is_no_eval;
-    case Keyword::D: return is_binary;
-    case Keyword::IsErr: return is_autogen | is_predicate | is_unary;
+    case Keyword::D: return accepts_error | is_binary;
+    case Keyword::IsErr: return accepts_error | is_autogen | is_predicate | is_unary;
     case Keyword::Assert: return is_binary;
     case Keyword::Trace: return is_binary | is_single_form;
     case Keyword::PreProc: return is_autogen | is_binary | is_no_eval | is_preproc;

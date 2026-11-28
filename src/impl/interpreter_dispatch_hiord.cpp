@@ -18,113 +18,111 @@
 #include <cstdint>
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/interpreter.hpp"
+#include "haikan/error.hpp"
 
 namespace haikan {
 namespace impl {
 
 namespace eval {
 
-template <> void Evaluate<Keyword::ToList>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::First>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Arange>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Id>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Q>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Fold>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Map>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Filter>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Count>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Each>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Sort>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Find>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::FindPtr>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::FindIdx>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Min>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Max>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Argmin>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Argmax>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Recur>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Unfold>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Op>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Bind>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Fn>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Link>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Get>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::EnvLoad>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::EnvStore>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Any>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::All>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Saturate>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Pipe>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Tuple>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Juxt>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Flip>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Dbg>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Eval>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Try>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Kwrd>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Prms>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Err>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::If>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Elif>(Interpreter::Execution&);
-template <> void Evaluate<Keyword::Else>(Interpreter::Execution&);
+template <> Interpreter::Transition OnEvaluate<Keyword::ToList>;
+template <> Interpreter::Transition OnEvaluate<Keyword::First>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Arange>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Id>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Q>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Fold>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Map>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Filter>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Count>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Each>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Sort>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Find>;
+template <> Interpreter::Transition OnEvaluate<Keyword::FindPtr>;
+template <> Interpreter::Transition OnEvaluate<Keyword::FindIdx>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Min>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Max>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Argmin>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Argmax>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Recur>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Unfold>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Op>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Bind>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Fn>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Link>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Get>;
+template <> Interpreter::Transition OnEvaluate<Keyword::EnvLoad>;
+template <> Interpreter::Transition OnEvaluate<Keyword::EnvStore>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Any>;
+template <> Interpreter::Transition OnEvaluate<Keyword::All>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Saturate>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Pipe>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Tuple>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Juxt>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Flip>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Dbg>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Eval>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Try>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Kwrd>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Prms>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Err>;
+template <> Interpreter::Transition OnEvaluate<Keyword::If>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Elif>;
+template <> Interpreter::Transition OnEvaluate<Keyword::Else>;
 
 } // namespace eval
 
 void Interpreter::OnDispatchHiOrd(Execution& exec)
 {
-    auto& frame = exec.frame();
-    auto const keyword = frame.expr.opcode();
-    if (exec.result().is<error>() && keyword != Keyword::Pipe)
-    {
-        exec.Next(&Interpreter::OnReturn);
-        return;
-    }
+    auto const keyword = exec.frame().opcode();
     switch(keyword)
     {
-    case Keyword::ToList: eval::Evaluate<Keyword::ToList>(exec); break;
-    case Keyword::First: eval::Evaluate<Keyword::First>(exec); break;
-    case Keyword::Arange: eval::Evaluate<Keyword::Arange>(exec); break;
-    case Keyword::Id: eval::Evaluate<Keyword::Id>(exec); break;
-    case Keyword::Q: eval::Evaluate<Keyword::Q>(exec); break;
-    case Keyword::Fold: eval::Evaluate<Keyword::Fold>(exec); break;
-    case Keyword::Map: eval::Evaluate<Keyword::Map>(exec); break;
-    case Keyword::Filter: eval::Evaluate<Keyword::Filter>(exec); break;
-    case Keyword::Count: eval::Evaluate<Keyword::Count>(exec); break;
-    case Keyword::Each: eval::Evaluate<Keyword::Each>(exec); break;
-    case Keyword::Sort: eval::Evaluate<Keyword::Sort>(exec); break;
-    case Keyword::Find: eval::Evaluate<Keyword::Find>(exec); break;
-    case Keyword::FindPtr: eval::Evaluate<Keyword::FindPtr>(exec); break;
-    case Keyword::FindIdx: eval::Evaluate<Keyword::FindIdx>(exec); break;
-    case Keyword::Min: eval::Evaluate<Keyword::Min>(exec); break;
-    case Keyword::Max: eval::Evaluate<Keyword::Max>(exec); break;
-    case Keyword::Argmin: eval::Evaluate<Keyword::Argmin>(exec); break;
-    case Keyword::Argmax: eval::Evaluate<Keyword::Argmax>(exec); break;
-    case Keyword::Recur: eval::Evaluate<Keyword::Recur>(exec); break;
-    case Keyword::Unfold: eval::Evaluate<Keyword::Unfold>(exec); break;
-    case Keyword::Op: eval::Evaluate<Keyword::Op>(exec); break;
-    case Keyword::Bind: eval::Evaluate<Keyword::Bind>(exec); break;
-    case Keyword::Fn: eval::Evaluate<Keyword::Fn>(exec); break;
-    case Keyword::Link: eval::Evaluate<Keyword::Link>(exec); break;
-    case Keyword::Get: eval::Evaluate<Keyword::Get>(exec); break;
-    case Keyword::EnvLoad: eval::Evaluate<Keyword::EnvLoad>(exec); break;
-    case Keyword::EnvStore: eval::Evaluate<Keyword::EnvStore>(exec); break;
-    case Keyword::Any: eval::Evaluate<Keyword::Any>(exec); break;
-    case Keyword::All: eval::Evaluate<Keyword::All>(exec); break;
-    case Keyword::Saturate: eval::Evaluate<Keyword::Saturate>(exec); break;
-    case Keyword::Pipe: eval::Evaluate<Keyword::Pipe>(exec); break;
-    case Keyword::Tuple: eval::Evaluate<Keyword::Tuple>(exec); break;
-    case Keyword::Juxt: eval::Evaluate<Keyword::Juxt>(exec); break;
-    case Keyword::Flip: eval::Evaluate<Keyword::Flip>(exec); break;
-    case Keyword::Dbg: eval::Evaluate<Keyword::Dbg>(exec); break;
-    case Keyword::Eval: eval::Evaluate<Keyword::Eval>(exec); break;
-    case Keyword::Try: eval::Evaluate<Keyword::Try>(exec); break;
-    case Keyword::Kwrd: eval::Evaluate<Keyword::Kwrd>(exec); break;
-    case Keyword::Prms: eval::Evaluate<Keyword::Prms>(exec); break;
-    case Keyword::Err: eval::Evaluate<Keyword::Err>(exec); break;
-    case Keyword::If: eval::Evaluate<Keyword::If>(exec); break;
-    case Keyword::Elif: eval::Evaluate<Keyword::Elif>(exec); break;
-    case Keyword::Else: eval::Evaluate<Keyword::Else>(exec); break;
-    default: break;
+    case Keyword::ToList: eval::OnEvaluate<Keyword::ToList>(exec); break;
+    case Keyword::First: eval::OnEvaluate<Keyword::First>(exec); break;
+    case Keyword::Arange: eval::OnEvaluate<Keyword::Arange>(exec); break;
+    case Keyword::Id: eval::OnEvaluate<Keyword::Id>(exec); break;
+    case Keyword::Q: eval::OnEvaluate<Keyword::Q>(exec); break;
+    case Keyword::Fold: eval::OnEvaluate<Keyword::Fold>(exec); break;
+    case Keyword::Map: eval::OnEvaluate<Keyword::Map>(exec); break;
+    case Keyword::Filter: eval::OnEvaluate<Keyword::Filter>(exec); break;
+    case Keyword::Count: eval::OnEvaluate<Keyword::Count>(exec); break;
+    case Keyword::Each: eval::OnEvaluate<Keyword::Each>(exec); break;
+    case Keyword::Sort: eval::OnEvaluate<Keyword::Sort>(exec); break;
+    case Keyword::Find: eval::OnEvaluate<Keyword::Find>(exec); break;
+    case Keyword::FindPtr: eval::OnEvaluate<Keyword::FindPtr>(exec); break;
+    case Keyword::FindIdx: eval::OnEvaluate<Keyword::FindIdx>(exec); break;
+    case Keyword::Min: eval::OnEvaluate<Keyword::Min>(exec); break;
+    case Keyword::Max: eval::OnEvaluate<Keyword::Max>(exec); break;
+    case Keyword::Argmin: eval::OnEvaluate<Keyword::Argmin>(exec); break;
+    case Keyword::Argmax: eval::OnEvaluate<Keyword::Argmax>(exec); break;
+    case Keyword::Recur: eval::OnEvaluate<Keyword::Recur>(exec); break;
+    case Keyword::Unfold: eval::OnEvaluate<Keyword::Unfold>(exec); break;
+    case Keyword::Op: eval::OnEvaluate<Keyword::Op>(exec); break;
+    case Keyword::Bind: eval::OnEvaluate<Keyword::Bind>(exec); break;
+    case Keyword::Fn: eval::OnEvaluate<Keyword::Fn>(exec); break;
+    case Keyword::Link: eval::OnEvaluate<Keyword::Link>(exec); break;
+    case Keyword::Get: eval::OnEvaluate<Keyword::Get>(exec); break;
+    case Keyword::EnvLoad: eval::OnEvaluate<Keyword::EnvLoad>(exec); break;
+    case Keyword::EnvStore: eval::OnEvaluate<Keyword::EnvStore>(exec); break;
+    case Keyword::Any: eval::OnEvaluate<Keyword::Any>(exec); break;
+    case Keyword::All: eval::OnEvaluate<Keyword::All>(exec); break;
+    case Keyword::Saturate: eval::OnEvaluate<Keyword::Saturate>(exec); break;
+    case Keyword::Pipe: eval::OnEvaluate<Keyword::Pipe>(exec); break;
+    case Keyword::Tuple: eval::OnEvaluate<Keyword::Tuple>(exec); break;
+    case Keyword::Juxt: eval::OnEvaluate<Keyword::Juxt>(exec); break;
+    case Keyword::Flip: eval::OnEvaluate<Keyword::Flip>(exec); break;
+    case Keyword::Dbg: eval::OnEvaluate<Keyword::Dbg>(exec); break;
+    case Keyword::Eval: eval::OnEvaluate<Keyword::Eval>(exec); break;
+    case Keyword::Try: eval::OnEvaluate<Keyword::Try>(exec); break;
+    case Keyword::Kwrd: eval::OnEvaluate<Keyword::Kwrd>(exec); break;
+    case Keyword::Prms: eval::OnEvaluate<Keyword::Prms>(exec); break;
+    case Keyword::Err: eval::OnEvaluate<Keyword::Err>(exec); break;
+    case Keyword::If: eval::OnEvaluate<Keyword::If>(exec); break;
+    case Keyword::Elif: eval::OnEvaluate<Keyword::Elif>(exec); break;
+    case Keyword::Else: eval::OnEvaluate<Keyword::Else>(exec); break;
+    default:
+        exec.result() = lua::make_object(error("keyword not found", "execute"));
+        exec.Next(&Interpreter::OnReturn);
+        break;
     }
 }
 
