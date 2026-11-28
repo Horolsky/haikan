@@ -9,7 +9,7 @@ namespace eval {
 
 namespace {
 
-void OnPipeNext(Interpreter::Execution& exec)
+void OnPipeNext(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(frame.index);
@@ -26,9 +26,9 @@ void OnPipeNext(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void OnEvaluate<Keyword::Pipe>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Pipe>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
-    OnPipeNext(exec);
+    exec.Next(&OnPipeNext);
 }
 
 } // namespace eval

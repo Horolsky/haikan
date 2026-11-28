@@ -11,7 +11,7 @@ namespace {
 
 Interpreter::Transition OnJuxtNext;
 
-void OnJuxtBranch(Interpreter::Execution& exec)
+void OnJuxtBranch(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnJuxtBranch) == TransitionResult::Scheduled)
     {
@@ -27,10 +27,10 @@ void OnJuxtBranch(Interpreter::Execution& exec)
     }
     sol::object saved = frame.value.as<sol::table>()[2];
     saved.as<sol::table>()[frame.index] = exec.result();
-    OnJuxtNext(exec);
+    exec.Next(&OnJuxtNext);
 }
 
-void OnJuxtNext(Interpreter::Execution& exec)
+void OnJuxtNext(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(frame.index);
@@ -51,7 +51,7 @@ void OnJuxtNext(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void OnEvaluate<Keyword::Juxt>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Juxt>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     sol::table args = lua::create_table(2, 0);
@@ -60,7 +60,7 @@ template <> void OnEvaluate<Keyword::Juxt>(Interpreter::Execution& exec)
     // The VM materializes single-pass input before entering Juxt.
     // Each branch can replay that same input independently.
     frame.value = args;
-    OnJuxtNext(exec);
+    exec.Next(&OnJuxtNext);
 }
 
 } // namespace eval

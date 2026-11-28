@@ -65,7 +65,7 @@ namespace eval {
 
 namespace {
 
-void OnClauseSelection(Interpreter::Execution& exec)
+void OnClauseSelection(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnClauseSelection) == TransitionResult::Ready)
     {
@@ -74,7 +74,7 @@ void OnClauseSelection(Interpreter::Execution& exec)
     }
 }
 
-void OnClauseCondition(Interpreter::Execution& exec)
+void OnClauseCondition(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnClauseCondition) == TransitionResult::Scheduled)
     {
@@ -120,7 +120,7 @@ void OnClauseCondition(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void OnEvaluate<Keyword::If>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::If>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     PayloadType type;
@@ -135,7 +135,7 @@ template <> void OnEvaluate<Keyword::If>(Interpreter::Execution& exec)
     exec.Push(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
 }
 
-template <> void OnEvaluate<Keyword::Elif>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Elif>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.Next(&Interpreter::OnReturn);
@@ -156,7 +156,7 @@ template <> void OnEvaluate<Keyword::Elif>(Interpreter::Execution& exec)
     exec.Push(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
 }
 
-template <> void OnEvaluate<Keyword::Else>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Else>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.Next(&Interpreter::OnReturn);

@@ -32,13 +32,13 @@ template <> Interpreter::Transition OnEvaluate<Keyword::@keyword.Name>;
 
 } // namespace eval
 
-void Interpreter::OnDispatchHiOrd(Execution& exec)
+void Interpreter::OnDispatchHiOrd(StepToken, Execution& exec)
 {
     auto const keyword = exec.frame().opcode();
     switch(keyword)
     {
 @for keyword in data.HiOrdFns:
-    case Keyword::@keyword.Name: eval::OnEvaluate<Keyword::@keyword.Name>(exec); break;
+    case Keyword::@keyword.Name: exec.Next(&eval::OnEvaluate<Keyword::@keyword.Name>); break;
 @end
     default:
         exec.result() = lua::make_object(error("keyword not found", "execute"));

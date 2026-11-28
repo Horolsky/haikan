@@ -104,14 +104,14 @@ namespace eval {
 
 namespace {
 
-void OnStreamFirstValue(Interpreter::Execution& exec)
+void OnStreamFirstValue(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer->cancel();
     exec.Next(&Interpreter::OnReturn);
 }
 
-void OnStreamFirstEnd(Interpreter::Execution& exec)
+void OnStreamFirstEnd(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     exec.result() = lua::make_object(haikan::null{});
     exec.Next(&Interpreter::OnReturn);
@@ -119,13 +119,13 @@ void OnStreamFirstEnd(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void OnEvaluate<Keyword::Arange>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Arange>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     exec.result() = make_arange_stream(exec.result());
     exec.Next(&Interpreter::OnReturn);
 }
 
-template <> void OnEvaluate<Keyword::First>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::First>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer = Stream::make_and_claim(exec.result());
@@ -137,7 +137,7 @@ template <> void OnEvaluate<Keyword::First>(Interpreter::Execution& exec)
     exec.RequestElement<&OnStreamFirstValue, &OnStreamFirstEnd>();
 }
 
-template <> void OnEvaluate<Keyword::ToList>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::ToList>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.MaterializeInput(&Interpreter::OnReturn) == TransitionResult::Scheduled)
     {

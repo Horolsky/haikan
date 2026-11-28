@@ -31,11 +31,25 @@ enum class TransitionResult { Ready, Scheduled };
 
 class Interpreter
 {
+    void Step();
+
 public:
     struct Frame;
     class Execution;
+    class StepToken
+    {
+        friend void Interpreter::Step();
 
-    using Transition = void(Execution&);
+        StepToken() noexcept {}
+
+    public:
+        StepToken(StepToken const&) = delete;
+        StepToken(StepToken&&) = delete;
+        StepToken& operator=(StepToken const&) = delete;
+        StepToken& operator=(StepToken&&) = delete;
+    };
+
+    using Transition = void(StepToken, Execution&);
     using State = Transition*;
 
     static Transition OnReturn;
@@ -63,7 +77,6 @@ private:
         State on_error;
     };
 
-    void Step();
 
     sol::object Dispatch(Keyword const k, sol::object const& lhs, sol::object const& rhs) const;
 

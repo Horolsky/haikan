@@ -22,7 +22,7 @@ sol::object stream_ownership_error()
 
 } // namespace
 
-void Interpreter::OnEnter(Execution& exec)
+void Interpreter::OnEnter(StepToken, Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
@@ -56,10 +56,10 @@ void Interpreter::OnEnter(Execution& exec)
     {
         return;
     }
-    OnEvalInput(exec);
+    exec.Next(&Interpreter::OnEvalInput);
 }
 
-void Interpreter::OnEvalInput(Execution& exec)
+void Interpreter::OnEvalInput(StepToken, Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
@@ -71,7 +71,7 @@ void Interpreter::OnEvalInput(Execution& exec)
     }
     if (kattr & attr::is_hiord)
     {
-        OnDispatchHiOrd(exec);
+        exec.Next(&Interpreter::OnDispatchHiOrd);
         return;
     }
 
@@ -91,7 +91,7 @@ void Interpreter::OnEvalInput(Execution& exec)
     }
 }
 
-void Interpreter::OnReturnChild(Execution& exec)
+void Interpreter::OnReturnChild(StepToken, Execution& exec)
 {
     if (exec.MaterializeInput(&Interpreter::OnReturnChild) == TransitionResult::Ready)
     {
@@ -100,7 +100,7 @@ void Interpreter::OnReturnChild(Execution& exec)
 }
 
 
-void Interpreter::OnExecute(Execution& exec)
+void Interpreter::OnExecute(StepToken, Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
@@ -156,7 +156,7 @@ void Interpreter::OnExecute(Execution& exec)
 }
 
 
-void Interpreter::OnReturn(Execution& exec)
+void Interpreter::OnReturn(StepToken, Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
@@ -232,20 +232,20 @@ TransitionResult Interpreter::Execution::MaterializeInput(State const continuati
     return TransitionResult::Scheduled;
 }
 
-void Interpreter::OnStreamMaterializeValue(Execution& exec)
+void Interpreter::OnStreamMaterializeValue(StepToken, Execution& exec)
 {
     auto& frame = exec.frame();
     frame.value.as<sol::table>()[++frame.index] = exec.result();
     exec.Next(&Interpreter::OnStreamPullSource);
 }
 
-void Interpreter::OnStreamMaterializeEnd(Execution& exec)
+void Interpreter::OnStreamMaterializeEnd(StepToken, Execution& exec)
 {
     exec.result() = std::move(exec.frame().value);
     exec.Pop();
 }
 
-void Interpreter::OnStreamPopFrame(Execution& exec)
+void Interpreter::OnStreamPopFrame(StepToken, Execution& exec)
 {
     exec.Pop();
 }
@@ -253,10 +253,10 @@ void Interpreter::OnStreamPopFrame(Execution& exec)
 void Interpreter::Step()
 {
     Execution exec(*this);
-    exec.frame().continuation(exec);
+    exec.frame().continuation({}, exec);
 }
 
-void Interpreter::OnStreamPullSource(Execution& exec)
+void Interpreter::OnStreamPullSource(StepToken, Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
@@ -286,7 +286,7 @@ void Interpreter::OnStreamPullSource(Execution& exec)
     exec.Next(&Interpreter::OnStreamApplyStage);
 }
 
-void Interpreter::OnStreamApplyStage(Execution& exec)
+void Interpreter::OnStreamApplyStage(StepToken, Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
@@ -309,7 +309,7 @@ void Interpreter::OnStreamApplyStage(Execution& exec)
     child.logging.depth_offset = stage.depth;
 }
 
-void Interpreter::OnStreamResumeStage(Execution& exec)
+void Interpreter::OnStreamResumeStage(StepToken, Execution& exec)
 {
     auto& result = exec.result();
     if (exec.ResumeValue(&Interpreter::OnStreamResumeStage, &Interpreter::OnStreamFail) == TransitionResult::Scheduled)
@@ -340,7 +340,7 @@ void Interpreter::OnStreamResumeStage(Execution& exec)
     exec.Next(&Interpreter::OnStreamApplyStage);
 }
 
-void Interpreter::OnStreamFail(Execution& exec)
+void Interpreter::OnStreamFail(StepToken, Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer->cancel();

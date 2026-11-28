@@ -29,7 +29,7 @@ namespace eval {
 
 namespace {
 
-void OnStreamCountPredicate(Interpreter::Execution& exec)
+void OnStreamCountPredicate(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnStreamCountPredicate, &Interpreter::OnStreamFail) == TransitionResult::Scheduled)
     {
@@ -52,19 +52,19 @@ void OnStreamCountPredicate(Interpreter::Execution& exec)
     exec.Next(&Interpreter::OnStreamPullSource);
 }
 
-void OnStreamCountValue(Interpreter::Execution& exec)
+void OnStreamCountValue(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     exec.Push(Interpreter::Frame(exec.frame().expr.child(0)), &OnStreamCountPredicate);
 }
 
-void OnStreamCountEnd(Interpreter::Execution& exec)
+void OnStreamCountEnd(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.result() = lua::make_object(frame.index);
     exec.Next(&Interpreter::OnReturn);
 }
 
-void OnStreamEachPredicate(Interpreter::Execution& exec)
+void OnStreamEachPredicate(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnStreamEachPredicate, &Interpreter::OnStreamFail) == TransitionResult::Scheduled)
     {
@@ -89,12 +89,12 @@ void OnStreamEachPredicate(Interpreter::Execution& exec)
     exec.Next(&Interpreter::OnStreamPullSource);
 }
 
-void OnStreamEachValue(Interpreter::Execution& exec)
+void OnStreamEachValue(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     exec.Push(Interpreter::Frame(exec.frame().expr.child(0)), &OnStreamEachPredicate);
 }
 
-void OnStreamEachEnd(Interpreter::Execution& exec)
+void OnStreamEachEnd(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     exec.result() = lua::make_object(true);
     exec.Next(&Interpreter::OnReturn);
@@ -102,7 +102,7 @@ void OnStreamEachEnd(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void OnEvaluate<Keyword::Map>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Map>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
@@ -129,7 +129,7 @@ template <> void OnEvaluate<Keyword::Map>(Interpreter::Execution& exec)
     exec.Next(&Interpreter::OnReturn);
 }
 
-template <> void OnEvaluate<Keyword::Filter>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Filter>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
@@ -156,7 +156,7 @@ template <> void OnEvaluate<Keyword::Filter>(Interpreter::Execution& exec)
     exec.Next(&Interpreter::OnReturn);
 }
 
-template <> void OnEvaluate<Keyword::Count>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Count>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     if (HAIKAN_UNLIKELY(frame.expr.child(0).empty()))
@@ -175,7 +175,7 @@ template <> void OnEvaluate<Keyword::Count>(Interpreter::Execution& exec)
     exec.RequestElement<&OnStreamCountValue, &OnStreamCountEnd>();
 }
 
-template <> void OnEvaluate<Keyword::Each>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Each>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer = Stream::make_and_claim(exec.result());

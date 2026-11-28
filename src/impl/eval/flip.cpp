@@ -9,7 +9,7 @@ namespace eval {
 
 namespace {
 
-void OnFlipApply(Interpreter::Execution& exec)
+void OnFlipApply(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
@@ -23,17 +23,17 @@ void OnFlipApply(Interpreter::Execution& exec)
     exec.Push(Interpreter::Frame(std::move(operand_expr)), &Interpreter::OnReturnChild);
 }
 
-void OnFlipOperand(Interpreter::Execution& exec)
+void OnFlipOperand(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnFlipOperand) == TransitionResult::Ready)
     {
-        OnFlipApply(exec);
+        exec.Next(&OnFlipApply);
     }
 }
 
 } // namespace
 
-template <> void OnEvaluate<Keyword::Flip>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Flip>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
@@ -57,7 +57,7 @@ template <> void OnEvaluate<Keyword::Flip>(Interpreter::Execution& exec)
         exec.result() = args[2];
         frame.value = args[1];
     }
-    OnFlipApply(exec);
+    exec.Next(&OnFlipApply);
 }
 
 } // namespace eval

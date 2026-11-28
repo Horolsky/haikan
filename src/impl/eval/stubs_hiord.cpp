@@ -9,7 +9,7 @@ namespace eval {
 
 namespace {
 
-void OnNotImplemented(Interpreter::Execution& exec)
+void OnNotImplemented(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.result() = lua::make_object(error("not implemented", keyword_to_str(frame.opcode())));
@@ -18,33 +18,33 @@ void OnNotImplemented(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void OnEvaluate<Keyword::Sort>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Find>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::FindPtr>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::FindIdx>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Min>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Max>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Argmin>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Argmax>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Recur>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Unfold>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Op>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Bind>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Fn>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Link>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Get>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::EnvLoad>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::EnvStore>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Any>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::All>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Saturate>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Tuple>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Dbg>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Eval>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Try>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Kwrd>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Prms>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
-template <> void OnEvaluate<Keyword::Err>(Interpreter::Execution& exec) { OnNotImplemented(exec); }
+template <> void OnEvaluate<Keyword::Sort>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Find>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::FindPtr>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::FindIdx>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Min>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Max>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Argmin>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Argmax>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Recur>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Unfold>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Op>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Bind>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Fn>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Link>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Get>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::EnvLoad>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::EnvStore>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Any>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::All>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Saturate>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Tuple>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Dbg>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Eval>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Try>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Kwrd>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Prms>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
+template <> void OnEvaluate<Keyword::Err>(Interpreter::StepToken, Interpreter::Execution& exec) { exec.Next(&OnNotImplemented); }
 
 } // namespace eval
 

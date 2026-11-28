@@ -13,20 +13,20 @@ namespace {
 
 Interpreter::Transition OnStreamFoldValue;
 
-void OnStreamFoldEnd(Interpreter::Execution& exec)
+void OnStreamFoldEnd(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.result() = std::move(frame.value);
     exec.Next(&Interpreter::OnReturn);
 }
 
-void OnStreamFoldEmpty(Interpreter::Execution& exec)
+void OnStreamFoldEmpty(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     exec.result() = lua::make_object(haikan::null{});
     exec.Next(&Interpreter::OnReturn);
 }
 
-void OnStreamFoldAccumulate(Interpreter::Execution& exec)
+void OnStreamFoldAccumulate(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.value = exec.result();
@@ -44,15 +44,15 @@ void OnStreamFoldAccumulate(Interpreter::Execution& exec)
     exec.RequestElement<&OnStreamFoldValue, &OnStreamFoldEnd>();
 }
 
-void OnStreamFoldResult(Interpreter::Execution& exec)
+void OnStreamFoldResult(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnStreamFoldResult, &Interpreter::OnStreamFail) == TransitionResult::Ready)
     {
-        OnStreamFoldAccumulate(exec);
+        exec.Next(&OnStreamFoldAccumulate);
     }
 }
 
-void OnStreamFoldValue(Interpreter::Execution& exec)
+void OnStreamFoldValue(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     sol::table args = lua::create_table(2, 0);
@@ -64,7 +64,7 @@ void OnStreamFoldValue(Interpreter::Execution& exec)
 
 } // namespace
 
-template <> void OnEvaluate<Keyword::Fold>(Interpreter::Execution& exec)
+template <> void OnEvaluate<Keyword::Fold>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer = Stream::make_and_claim(exec.result());
