@@ -190,6 +190,49 @@ BOOST_AUTO_TEST_CASE(FirstAcceptsNullAndLeavesTailUnconsumed)
     BOOST_CHECK_EQUAL(probe->cancellations, 1U);
 }
 
+BOOST_AUTO_TEST_CASE(CanonicalMapLeavesTheStreamLazyForFirst)
+{
+    for (bool const canonical : {false, true})
+    {
+        auto probe = std::make_shared<Probe>();
+        auto stream = Stream::make(std::make_unique<ProbeSource>(
+            std::vector<sol::object>{lua::make_object(42), lua::make_object(sol::nil)}, probe));
+        sol::object input = lua::make_object(stream);
+        if (canonical)
+        {
+            auto args = lua::create_table(2, 0);
+            args[1] = input;
+            args[2] = Expression(Id).encoding_view().to_object();
+            input = args;
+        }
+        Expression const expression = canonical ? Map | First : Map(Id) | First;
+        auto const result = evaluate(input, expression);
+        BOOST_REQUIRE(result.is<int>());
+        BOOST_CHECK_EQUAL(result.as<int>(), 42);
+        BOOST_CHECK_EQUAL(probe->pulls, 1U);
+        BOOST_CHECK_EQUAL(probe->cancellations, 1U);
+    }
+}
+
+BOOST_AUTO_TEST_CASE(BinaryDispatchRequiresBothOperandsAndSkipsNonSequences)
+{
+    auto const userdata = lua::make_object(NonSequenceUserdata{});
+    BOOST_CHECK(evaluate(userdata, Add).is<error>());
+
+    auto incomplete = lua::create_table(1, 0);
+    incomplete[1] = false;
+    auto const count = evaluate(incomplete, Count);
+    BOOST_REQUIRE(count.is<int>());
+    BOOST_CHECK_EQUAL(count.as<int>(), 0);
+
+    auto probe = std::make_shared<Probe>();
+    auto stream = Stream::make(std::make_unique<ProbeSource>(
+        std::vector<sol::object>{lua::make_object(42)}, probe));
+    BOOST_CHECK(evaluate(lua::make_object(stream), Count).is<int>());
+    BOOST_CHECK_EQUAL(probe->pulls, 0U);
+    BOOST_CHECK(!stream->claimed());
+}
+
 BOOST_AUTO_TEST_CASE(MaterializationRejectsNilElementsAndCancels)
 {
     for (Expression const& expression : {Expression(ToList), Expression(Id)})

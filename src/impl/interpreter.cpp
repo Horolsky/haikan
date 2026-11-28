@@ -22,6 +22,28 @@ sol::object stream_ownership_error()
 
 } // namespace
 
+bool read_binary_operands(sol::object const& value, sol::object& lhs, sol::object& rhs)
+{
+    if (!is_materialized_sequence(value))
+    {
+        return false;
+    }
+    sol::table const args = value.as<sol::table>();
+    if (value.get_type() == sol::type::userdata && args.size() < 2)
+    {
+        return false;
+    }
+    sol::object first = args[1];
+    sol::object second = args[2];
+    if (first == sol::nil || second == sol::nil)
+    {
+        return false;
+    }
+    lhs = std::move(first);
+    rhs = std::move(second);
+    return true;
+}
+
 
 void Interpreter::OnNotImplemented(Interpreter::StepToken, Interpreter::Execution& exec)
 {
@@ -79,6 +101,16 @@ void Interpreter::OnEvalInput(StepToken, Execution& exec)
     }
     if (kattr & attr::is_hiord)
     {
+        if ((kattr & attr::is_binary) && frame.expr.child(0).empty())
+        {
+            sol::object rhs;
+            if (read_binary_operands(result, result, rhs))
+            {
+                Encoding expression(frame.opcode(), {Encoding(std::move(rhs))});
+                exec.Push(Frame(std::move(expression)), &Interpreter::OnReturn);
+                return;
+            }
+        }
         exec.Next(SelectHiOrd(frame.opcode()));
         return;
     }
@@ -137,14 +169,10 @@ void Interpreter::OnExecute(StepToken, Execution& exec)
             lhs = frame.value;
             rhs = result;
         }
-        else if (result.get_type() == sol::type::table
-                 || (result.get_type() == sol::type::userdata
-                     && !result.is<haikan::null>()
-                     && !result.is<error>()))
+        else if (!read_binary_operands(result, lhs, rhs) && (kattr & attr::is_operator))
         {
-            sol::table const args = result.as<sol::table>();
-            lhs = args[1];
-            rhs = args[2];
+            result = lua::make_object(error("invalid operands", keyword_to_str(k)));
+            return;
         }
     }
 

@@ -1,7 +1,6 @@
 #include <cstdint>
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/interpreter.hpp"
-#include "haikan/null.hpp"
 
 namespace haikan {
 namespace impl {
@@ -47,15 +46,9 @@ template <> void OnEvaluate<Keyword::Flip>(Interpreter::StepToken, Interpreter::
     auto const value_type = frame.value.get_type();
     auto const is_expression = value_type == sol::type::table
         && frame.value.as<sol::table>()["keywords"] != sol::nil;
-    if (!is_expression
-        && (value_type == sol::type::table
-            || (value_type == sol::type::userdata
-                && !frame.value.is<haikan::null>()
-                && !frame.value.is<error>())))
+    if (!is_expression)
     {
-        sol::table const args = frame.value.as<sol::table>();
-        exec.result() = args[2];
-        frame.value = args[1];
+        read_binary_operands(frame.value, frame.value, exec.result());
     }
     exec.Next(&OnFlipApply);
 }

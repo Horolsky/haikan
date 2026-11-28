@@ -22,6 +22,9 @@
 namespace haikan {
 namespace impl {
 
+/// Whether a Lua value supports sequence length and indexing.
+bool is_materialized_sequence(sol::object const& value);
+
 class StreamSource
 {
 public:

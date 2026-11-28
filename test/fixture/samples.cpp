@@ -65,6 +65,19 @@ static std::vector<TestEvalSample> const samples
         Vr{10,20,30,40}
     },
     {
+        Q(Mul(10)) | ~Map(Vr{1,2,3,4}),
+        Vr{10,20,30,40}
+    },
+
+    {
+        Vr{1,2,3,4} & Q(Mul(10)) | Map,
+        Vr{10,20,30,40}
+    },
+    {
+        Vr{1,2,3,4} | Map | IsErr,
+        true
+    },
+    {
         5 | Mod(3) | Eq(2),
         true
     },
@@ -73,8 +86,12 @@ static std::vector<TestEvalSample> const samples
         Vr{1,3,5}
     },
     {
-        Vi{1,2,3,4,5} | Filter(Mod(2) | Eq(1)),
-        Vi{1,3,5}
+        Q(Mod(2) | Eq(1)) | ~Filter(Vr{1,2,3,4,5}),
+        Vr{1,3,5}
+    },
+    {
+        Vr{1,2,3,4,5} & Q(Mod(2) | Eq(1)) | Filter,
+        Vr{1,3,5}
     },
     {
         Vi{2,4,8,17} | Map(

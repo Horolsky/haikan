@@ -29,6 +29,8 @@ namespace impl {
 // Ready: continue the current handler. Scheduled: stop; the next Step owns control.
 enum class TransitionResult { Ready, Scheduled };
 
+bool read_binary_operands(sol::object const& value, sol::object& lhs, sol::object& rhs);
+
 class Interpreter
 {
     void Step();

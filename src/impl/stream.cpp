@@ -18,15 +18,20 @@ extern "C"
 
 #include "haikan/error.hpp"
 #include "haikan/impl/lua_state.hpp"
+#include "haikan/null.hpp"
 
 namespace haikan {
 namespace impl {
 
-namespace {
-
-bool sequence_compatible_userdata(sol::object const& value)
+bool is_materialized_sequence(sol::object const& value)
 {
-    if (value.get_type() != sol::type::userdata || value.is<error>())
+    auto const type = value.get_type();
+    if (type == sol::type::table)
+    {
+        return true;
+    }
+    if (type != sol::type::userdata || value.is<error>()
+        || value.is<haikan::null>() || value.is<std::shared_ptr<Stream>>())
     {
         return false;
     }
@@ -42,6 +47,8 @@ bool sequence_compatible_userdata(sol::object const& value)
     lua_settop(state, top);
     return has_length && has_index;
 }
+
+namespace {
 
 class TableSource final : public StreamSource
 {
@@ -197,7 +204,7 @@ std::shared_ptr<Stream> Stream::make(sol::object const& value)
     {
         return value.as<std::shared_ptr<Stream>>();
     }
-    if (value.get_type() == sol::type::table || sequence_compatible_userdata(value))
+    if (is_materialized_sequence(value))
     {
         return Stream::make(value.as<sol::table>());
     }

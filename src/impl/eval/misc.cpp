@@ -31,16 +31,11 @@ template <> void OnEvaluate<Keyword::Id>(Interpreter::StepToken, Interpreter::Ex
 
 template <> void OnEvaluate<Keyword::Q>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
-    auto& frame = exec.frame();
-    auto const arity = frame.expr.arity();
-    if (arity > 1)
-    {
-        exec.result() = frame.expr.slice(1, frame.expr.size() - 1).to_object();
-    }
-    else
-    {
-        exec.result() = frame.expr.child(0).to_object();
-    }
+    auto const expression = exec.frame().expr;
+    auto const payload = expression.arity() > 1
+        ? expression.slice(1, expression.size() - 1)
+        : expression.child(0);
+    exec.result() = payload.to_object();
     exec.Next(&Interpreter::OnReturn);
 }
 
