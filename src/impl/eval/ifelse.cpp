@@ -1,5 +1,4 @@
 #include <cstdint>
-#include <boost/utility/string_view.hpp>
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/interpreter.hpp"
 
@@ -14,6 +13,7 @@ enum class PayloadType : std::uint8_t
     PlainValue,
     Match,
     Pass,
+    DecodeError,
 };
 
 sol::object get_payload(sol::object const& object, PayloadType& type)
@@ -25,24 +25,24 @@ sol::object get_payload(sol::object const& object, PayloadType& type)
     }
 
     sol::table const table = object.as<sol::table>();
-    sol::object const keywords_object = table["keywords"];
-    if (!keywords_object.is<sol::table>())
+    if (!Encoding::has_serialized_fields(table))
     {
         return object;
     }
-
-    sol::object const opcode_object = keywords_object.as<sol::table>()[1];
-    if (opcode_object.get_type() != sol::type::string)
+    sol::object failure;
+    Encoding const encoding(object, &failure);
+    if (failure.valid())
     {
-        return object;
+        type = PayloadType::DecodeError;
+        return failure;
     }
 
-    boost::string_view const opcode = opcode_object.as<char const*>();
-    if (opcode == "_Select")
+    EncodingView const payload(encoding);
+    if (payload.opcode() == Keyword::_Select)
     {
         type = PayloadType::Match;
     }
-    else if (opcode == "_Forward")
+    else if (payload.opcode() == Keyword::_Forward)
     {
         type = PayloadType::Pass;
     }
@@ -51,9 +51,13 @@ sol::object get_payload(sol::object const& object, PayloadType& type)
         return object;
     }
 
-    Encoding const encoding(object);
-    EncodingView const payload(encoding);
-    return payload.child(0).to_object();
+    auto const wrapper = payload.subtree(0);
+    if (wrapper.arity() != 1)
+    {
+        type = PayloadType::DecodeError;
+        return lua::make_object(error("invalid conditional payload arity", keyword_to_str(payload.opcode())));
+    }
+    return wrapper.child(0).to_object();
 }
 
 } // namespace
@@ -124,7 +128,13 @@ template <> void OnEvaluate<Keyword::If>(Interpreter::StepToken, Interpreter::Ex
 {
     auto& frame = exec.frame();
     PayloadType type;
-    std::ignore = get_payload(exec.result(), type);
+    auto value = get_payload(exec.result(), type);
+    if (type == PayloadType::DecodeError)
+    {
+        exec.result() = std::move(value);
+        exec.Next(&Interpreter::OnReturn);
+        return;
+    }
     if (type != PayloadType::PlainValue)
     {
         exec.result() = lua::make_object(error("missing If", "Else"));
@@ -141,6 +151,11 @@ template <> void OnEvaluate<Keyword::Elif>(Interpreter::StepToken, Interpreter::
     exec.Next(&Interpreter::OnReturn);
     PayloadType type;
     sol::object const value = get_payload(exec.result(), type);
+    if (type == PayloadType::DecodeError)
+    {
+        exec.result() = value;
+        return;
+    }
     if (type == PayloadType::PlainValue)
     {
         exec.result() = lua::make_object(error("missing If", "Else"));
@@ -167,7 +182,7 @@ template <> void OnEvaluate<Keyword::Else>(Interpreter::StepToken, Interpreter::
         exec.result() = lua::make_object(error("missing If", "Else"));
         return;
     }
-    if (type == PayloadType::Match)
+    if (type == PayloadType::Match || type == PayloadType::DecodeError)
     {
         exec.result() = value;
         return;

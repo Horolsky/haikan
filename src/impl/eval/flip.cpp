@@ -12,14 +12,24 @@ void OnFlipApply(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     auto const child = frame.expr.child(0);
-    Encoding operand_expr(child.opcode(), {Encoding(frame.value)});
+    sol::object failure;
+    Encoding operand(frame.value, &failure);
+    if (failure.valid() || operand.empty())
+    {
+        exec.result() = failure.valid()
+            ? std::move(failure)
+            : lua::make_object(error("invalid operands", "Flip"));
+        exec.Next(&Interpreter::OnReturn);
+        return;
+    }
+    Encoding operand_expr(child.opcode(), {std::move(operand)});
     auto const depth_offset = child.depth_offset();
     for (auto& depth : operand_expr.depths_)
     {
         depth += depth_offset;
     }
     frame.value = lua::make_object(sol::nil);
-    exec.Push(Interpreter::Frame(std::move(operand_expr)), &Interpreter::OnReturnChild);
+    exec.Push(Interpreter::Frame(std::move(operand_expr)), &Interpreter::OnReturn);
 }
 
 void OnFlipOperand(Interpreter::StepToken, Interpreter::Execution& exec)
@@ -45,10 +55,15 @@ template <> void OnEvaluate<Keyword::Flip>(Interpreter::StepToken, Interpreter::
 
     auto const value_type = frame.value.get_type();
     auto const is_expression = value_type == sol::type::table
-        && frame.value.as<sol::table>()["keywords"] != sol::nil;
+        && Encoding::has_serialized_fields(frame.value.as<sol::table>());
     if (!is_expression)
     {
-        read_binary_operands(frame.value, frame.value, exec.result());
+        sol::object lhs, rhs;
+        if (read_binary_operands(frame.value, lhs, rhs) && lhs != sol::nil && rhs != sol::nil)
+        {
+            frame.value = std::move(lhs);
+            exec.result() = std::move(rhs);
+        }
     }
     exec.Next(&OnFlipApply);
 }

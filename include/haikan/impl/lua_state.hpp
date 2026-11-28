@@ -95,6 +95,17 @@ class LuaState
 
 namespace lua
 {
+template <class Key>
+sol::object raw_lookup(sol::table const& table, Key const& key)
+{
+    auto* const state = table.lua_state();
+    table.push();
+    sol::stack::push(state, key);
+    lua_rawget(state, -2);
+    auto value = sol::stack::get<sol::object>(state, -1);
+    lua_pop(state, 2);
+    return value;
+}
 LuaState& global_state_handle();
 
 sol::state_view global_state();

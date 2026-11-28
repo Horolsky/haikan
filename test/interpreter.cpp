@@ -99,6 +99,172 @@ BOOST_AUTO_TEST_CASE(CanonicalAndExplicitHigherOrderDecodeTheSameExpression)
     BOOST_CHECK_EQUAL(Expression(canonical_result).prettify(), Expression(explicit_result).prettify());
 }
 
+BOOST_AUTO_TEST_CASE(DefaultOperatorAcceptsEitherOperandAlone)
+{
+    auto state = lua::global_state();
+    for (int const index : {2, 1})
+    {
+        BOOST_TEST_CONTEXT("operand at index " << index)
+        {
+            auto const args = state.create_table_with(index, 42);
+            auto const result = Interpreter{sol::object(args), D}.evaluate();
+            BOOST_REQUIRE(result.is<int>());
+            BOOST_CHECK_EQUAL(result.as<int>(), 42);
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(DefaultOperatorReturnsNilForAnEmptyPair)
+{
+    auto const args = lua::global_state().create_table();
+    auto const result = Interpreter{sol::object(args), D}.evaluate();
+    BOOST_CHECK(result == sol::nil);
+}
+
+BOOST_AUTO_TEST_CASE(DefaultOperatorPreservesFalse)
+{
+    auto const args = lua::global_state().create_table_with(1, false, 2, 42);
+    auto const result = Interpreter{sol::object(args), D}.evaluate();
+    BOOST_REQUIRE(result.get_type() == sol::type::boolean);
+    BOOST_CHECK(!result.as<bool>());
+}
+
+BOOST_AUTO_TEST_CASE(MalformedSerializedExpressionsReportHaikanErrors)
+{
+    auto state = lua::global_state();
+    auto const make_encoding = [&] {
+        return state.create_table_with(
+            "haikan", impl::Encoding::serialization_version,
+            "keywords", state.create_table_with(1, "Pipe", 2, "Id"),
+            "depths", state.create_table_with(1, 0, 2, 1),
+            "data", state.create_table());
+    };
+    auto const check = [&](sol::table const& encoded) {
+        auto const expect_error = [](sol::object const& result) {
+            BOOST_REQUIRE(result.is<error>());
+            BOOST_CHECK_EQUAL(result.as<error>().what, "malformed serialized expression");
+        };
+        auto const nil = lua::make_object(sol::nil);
+        expect_error(Interpreter{nil, Expression(sol::object(encoded))}.evaluate());
+        auto const args = state.create_table_with(1, state.create_table(), 2, encoded);
+        expect_error(Interpreter{sol::object(args), Map}.evaluate());
+        expect_error(Interpreter{sol::object(encoded), ~Map(Expression(sol::object(state.create_table())))}
+                         .evaluate());
+    };
+
+    auto wrong_type = make_encoding();
+    wrong_type["data"] = 42;
+    check(wrong_type);
+    auto wrong_version = make_encoding();
+    wrong_version["haikan"] = impl::Encoding::serialization_version + 1;
+    check(wrong_version);
+    auto missing = make_encoding();
+    missing["keywords"] = sol::nil;
+    check(missing);
+    auto short_depths = make_encoding();
+    short_depths["depths"][2] = sol::nil;
+    check(short_depths);
+    auto extra_data = make_encoding();
+    extra_data["data"][4] = 42;
+    check(extra_data);
+    auto unknown = make_encoding();
+    unknown["keywords"][2] = "IdSuffix";
+    check(unknown);
+    for (lua_Number const invalid_depth : {-1.0, 1.5, 2.0})
+    {
+        auto invalid = make_encoding();
+        invalid["depths"][2] = invalid_depth;
+        check(invalid);
+    }
+    auto invalid_root = make_encoding();
+    invalid_root["depths"][1] = 1;
+    check(invalid_root);
+    auto invalid_types = make_encoding();
+    invalid_types["types"] = state.create_table_with(2, "invalid");
+    check(invalid_types);
+}
+
+BOOST_AUTO_TEST_CASE(CanonicalMapRejectsEmptyOperandWithCyclicInput)
+{
+    auto state = lua::global_state();
+    auto const empty = state.create_table_with(
+        "haikan", Encoding::serialization_version,
+        "keywords", state.create_table(),
+        "depths", state.create_table(),
+        "data", state.create_table());
+    auto args = state.create_table();
+    args[1] = args;
+    args[2] = empty;
+
+    auto const result = Interpreter{sol::object(args), Map}.evaluate();
+    BOOST_REQUIRE(result.is<error>());
+    BOOST_CHECK_EQUAL(result.as<error>().what, "invalid operands");
+    BOOST_CHECK_EQUAL(result.as<error>().where, "Map");
+}
+
+BOOST_AUTO_TEST_CASE(FlipRejectsEmptyOperandBeforeReconstruction)
+{
+    auto const empty = Encoding{}.to_object();
+    auto const input = lua::global_state().create_table();
+    auto const result = Interpreter{empty, ~Map(Expression(sol::object(input)))}.evaluate();
+
+    BOOST_REQUIRE(result.is<error>());
+    BOOST_CHECK_EQUAL(result.as<error>().what, "invalid operands");
+    BOOST_CHECK_EQUAL(result.as<error>().where, "Flip");
+}
+
+BOOST_AUTO_TEST_CASE(ConditionalsPropagateMalformedPayloadErrors)
+{
+    auto state = lua::global_state();
+    for (auto const* opcode : {"_Select", "_Forward"})
+    {
+        auto const encoded = state.create_table_with(
+            "haikan", Encoding::serialization_version,
+            "keywords", state.create_table_with(1, opcode),
+            "depths", state.create_table_with(1, 1),
+            "data", state.create_table());
+        for (Expression const& clause : {If(True, 42), Elif(True, 42), Else(42)})
+        {
+            BOOST_TEST_CONTEXT(opcode << " passed to " << clause.prettify())
+            {
+                auto const result = Interpreter{sol::object(encoded), clause}.evaluate();
+                BOOST_REQUIRE(result.is<error>());
+                BOOST_CHECK_EQUAL(result.as<error>().what, "malformed serialized expression");
+                BOOST_CHECK_EQUAL(result.as<error>().where, "Encoding");
+            }
+        }
+    }
+}
+
+BOOST_AUTO_TEST_CASE(ConditionalPayloadRequiresExactlyOneChild)
+{
+    auto state = lua::global_state();
+    for (auto const* opcode : {"_Select", "_Forward"})
+    {
+        auto keywords = state.create_table_with(1, opcode);
+        auto depths = state.create_table_with(1, 0);
+        auto const encoded = state.create_table_with(
+            "haikan", Encoding::serialization_version,
+            "keywords", keywords,
+            "depths", depths,
+            "data", state.create_table());
+
+        auto const check = [&] {
+            auto const result = Interpreter{sol::object(encoded), Else(42)}.evaluate();
+            BOOST_REQUIRE(result.is<error>());
+            BOOST_CHECK_EQUAL(result.as<error>().what, "invalid conditional payload arity");
+            BOOST_CHECK_EQUAL(result.as<error>().where, opcode);
+        };
+        check();
+
+        keywords[2] = "Id";
+        depths[2] = 1;
+        keywords[3] = "Id";
+        depths[3] = 1;
+        check();
+    }
+}
+
 // Boost.Test stores each case argument until teardown. Store indices so the
 // Lua-backed samples are destroyed before their Lua state.
 BOOST_DATA_TEST_CASE(Evaluate, utf::data::xrange(TestSamples().size()), index)

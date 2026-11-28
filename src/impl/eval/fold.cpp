@@ -67,7 +67,10 @@ void OnStreamFoldValue(Interpreter::StepToken, Interpreter::Execution& exec)
 template <> void OnEvaluate<Keyword::Fold>(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
-    frame.stream.consumer = Stream::make_and_claim(exec.result());
+    if (!frame.expr.child(0).empty())
+    {
+        frame.stream.consumer = Stream::make_and_claim(exec.result());
+    }
     if (!frame.stream.consumer)
     {
         exec.result() = lua::make_object(error("invalid operands", "Fold"));

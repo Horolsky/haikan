@@ -233,6 +233,33 @@ BOOST_AUTO_TEST_CASE(BinaryDispatchRequiresBothOperandsAndSkipsNonSequences)
     BOOST_CHECK(!stream->claimed());
 }
 
+BOOST_AUTO_TEST_CASE(MissingCanonicalOperandsReportErrors)
+{
+    auto const nil = lua::make_object(sol::nil);
+    Expression const three{sol::object(lua::global_state().create_table_with(1, 1, 2, 2, 3, 3))};
+    Expression const one{sol::object(lua::global_state().create_table_with(1, 1))};
+    for (Expression const& expression : {three | Map, one | Map, 42 | Map, 42 | Count})
+    {
+        auto const result = evaluate(nil, expression);
+        BOOST_REQUIRE(result.is<error>());
+        BOOST_CHECK_EQUAL(result.as<error>().what, "invalid operands");
+    }
+}
+
+BOOST_AUTO_TEST_CASE(FlippedMapRemainsLazyForFirst)
+{
+    using Vr = std::vector<lua_Number>;
+    for (Expression const& expression : {
+        Vr{1, 0} | Map(~Div(1)) | First,
+        Q(~Div(1)) | ~Map(Vr{1, 0}) | First,
+    })
+    {
+        auto const result = evaluate(lua::make_object(sol::nil), expression);
+        BOOST_REQUIRE(result.is<lua_Number>());
+        BOOST_CHECK_EQUAL(result.as<lua_Number>(), 1);
+    }
+}
+
 BOOST_AUTO_TEST_CASE(MaterializationRejectsNilElementsAndCancels)
 {
     for (Expression const& expression : {Expression(ToList), Expression(Id)})

@@ -22,25 +22,44 @@ sol::object stream_ownership_error()
 
 } // namespace
 
-bool read_binary_operands(sol::object const& value, sol::object& lhs, sol::object& rhs)
+bool read_binary_operands(sol::object const& value, sol::object& lhs, sol::object& rhs,
+                          bool const exact_pair)
 {
     if (!is_materialized_sequence(value))
     {
         return false;
     }
     sol::table const args = value.as<sol::table>();
-    if (value.get_type() == sol::type::userdata && args.size() < 2)
+    if (value.get_type() == sol::type::userdata)
     {
-        return false;
+        auto const size = args.size();
+        if (size < 2 || (exact_pair && size != 2))
+        {
+            return false;
+        }
+    }
+    else if (exact_pair)
+    {
+        std::size_t size = 0;
+        for (auto const& item : args)
+        {
+            (void)item;
+            if (++size > 2)
+            {
+                return false;
+            }
+        }
+        if (size != 2)
+        {
+            return false;
+        }
+        lhs = lua::raw_lookup(args, 1);
+        rhs = lua::raw_lookup(args, 2);
+        return true;
     }
     sol::object first = args[1];
-    sol::object second = args[2];
-    if (first == sol::nil || second == sol::nil)
-    {
-        return false;
-    }
+    rhs = args[2];
     lhs = std::move(first);
-    rhs = std::move(second);
     return true;
 }
 
@@ -103,10 +122,22 @@ void Interpreter::OnEvalInput(StepToken, Execution& exec)
     {
         if ((kattr & attr::is_binary) && frame.expr.child(0).empty())
         {
-            sol::object rhs;
-            if (read_binary_operands(result, result, rhs))
+            sol::object lhs, rhs;
+            if (read_binary_operands(result, lhs, rhs, true)
+                && lhs != sol::nil && rhs != sol::nil)
             {
-                Encoding expression(frame.opcode(), {Encoding(std::move(rhs))});
+                sol::object failure;
+                Encoding operand(std::move(rhs), &failure);
+                if (failure.valid() || operand.empty())
+                {
+                    result = failure.valid()
+                        ? std::move(failure)
+                        : lua::make_object(error("invalid operands", keyword_to_str(frame.opcode())));
+                    exec.Next(&Interpreter::OnReturn);
+                    return;
+                }
+                result = std::move(lhs);
+                Encoding expression(frame.opcode(), {std::move(operand)});
                 exec.Push(Frame(std::move(expression)), &Interpreter::OnReturn);
                 return;
             }
@@ -169,10 +200,21 @@ void Interpreter::OnExecute(StepToken, Execution& exec)
             lhs = frame.value;
             rhs = result;
         }
-        else if (!read_binary_operands(result, lhs, rhs) && (kattr & attr::is_operator))
+        else
         {
-            result = lua::make_object(error("invalid operands", keyword_to_str(k)));
-            return;
+            sol::object first, second;
+            bool const extracted = read_binary_operands(result, first, second)
+                && (k == Keyword::D || (first != sol::nil && second != sol::nil));
+            if (extracted)
+            {
+                lhs = std::move(first);
+                rhs = std::move(second);
+            }
+            else if (kattr & attr::is_operator)
+            {
+                result = lua::make_object(error("invalid operands", keyword_to_str(k)));
+                return;
+            }
         }
     }
 

@@ -37,7 +37,10 @@ struct Encoding
 
     explicit Encoding(Keyword const& keyword);
 
-    explicit Encoding(sol::object value);
+    /// Input carrying the Haikan serialization marker is decoded strictly.
+    explicit Encoding(sol::object value, sol::object* decode_error = nullptr);
+    static bool has_serialized_fields(sol::table const& table);
+    static constexpr lua_Integer serialization_version = 1;
 
 
     Encoding(Keyword const& keyword, std::move_iterator<Encoding const*> begin, std::move_iterator<Encoding const*> const end);

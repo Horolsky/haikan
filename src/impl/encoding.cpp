@@ -17,6 +17,7 @@
 #include <boost/utility/string_view.hpp>
 
 #include "haikan/serialization.hpp"
+#include "haikan/error.hpp"
 #include "haikan/reflection_meta.hpp"
 #include "haikan/impl/encoding.hpp"
 #include "haikan/impl/keyword.hpp"
@@ -31,60 +32,165 @@
 namespace haikan {
 namespace impl {
 
+constexpr lua_Integer Encoding::serialization_version;
+
+namespace {
+
+boost::optional<lua_Integer> read_integer(sol::object const& value)
+{
+    if (value.get_type() != sol::type::number)
+    {
+        return boost::none;
+    }
+    auto* const state = value.lua_state();
+    value.push();
+    int valid = 0;
+    auto const integer = lua_tointegerx(state, -1, &valid);
+    lua_pop(state, 1);
+    return valid ? boost::optional<lua_Integer>(integer) : boost::none;
+}
+
+// Lua omits nil entries. Data and type metadata are sparse, but any
+// populated slot must belong to the AST.
+bool valid_vector_keys(sol::table const& table, std::size_t const count)
+{
+    for (auto const& item : table)
+    {
+        auto const index = read_integer(item.first);
+        if (!index || *index < 1 || static_cast<std::size_t>(*index) > count)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+boost::optional<Encoding> decode_expression(sol::table const& fields)
+{
+    auto const version = read_integer(lua::raw_lookup(fields, "haikan"));
+    auto const keywords_field = lua::raw_lookup(fields, "keywords");
+    auto const depths_field = lua::raw_lookup(fields, "depths");
+    auto const data_field = lua::raw_lookup(fields, "data");
+    auto const types_field = lua::raw_lookup(fields, "types");
+    if (!version || *version != Encoding::serialization_version
+        || keywords_field.get_type() != sol::type::table
+        || depths_field.get_type() != sol::type::table
+        || data_field.get_type() != sol::type::table
+        || (types_field != sol::nil && types_field.get_type() != sol::type::table))
+    {
+        return boost::none;
+    }
+
+    auto const keywords = keywords_field.as<sol::table>();
+    auto const depths = depths_field.as<sol::table>();
+    auto const data = data_field.as<sol::table>();
+    auto const types = types_field.as<sol::optional<sol::table>>();
+    keywords.push();
+    auto const count = lua_rawlen(fields.lua_state(), -1);
+    lua_pop(fields.lua_state(), 1);
+    if (!valid_vector_keys(keywords, count) || !valid_vector_keys(depths, count)
+        || !valid_vector_keys(data, count) || (types && !valid_vector_keys(*types, count)))
+    {
+        return boost::none;
+    }
+
+    Encoding decoded;
+    decoded.keywords_.reserve(count);
+    decoded.depths_.reserve(count);
+    decoded.data_.reserve(count);
+    static KeywordSymbol const keyword{};
+    std::size_t previous_depth = 0;
+    for (std::size_t i = 1; i <= count; ++i)
+    {
+        auto const name = lua::raw_lookup(keywords, i);
+        auto const level = read_integer(lua::raw_lookup(depths, i));
+        if (name.get_type() != sol::type::string || !level)
+        {
+            return boost::none;
+        }
+        auto const text = name.as<std::string>();
+        auto start = text.data();
+        auto const end = start + text.size();
+        Keyword opcode = Keyword::Undefined;
+        if (!boost::spirit::qi::parse(start, end, keyword, opcode) || start != end
+            || opcode == Keyword::Undefined || opcode >= Keyword::_count)
+        {
+            return boost::none;
+        }
+        if (*level < 0 || (i == 1 && *level != 0)
+            || static_cast<std::size_t>(*level) > previous_depth + 1)
+        {
+            return boost::none;
+        }
+        // Quotes with multiple operands encode a forest, so later roots at depth zero are valid.
+        previous_depth = static_cast<std::size_t>(*level);
+        decoded.push_back(opcode, previous_depth, lua::raw_lookup(data, i));
+    }
+
+    if (types)
+    {
+        for (auto const& item : *types)
+        {
+            if (!read_integer(item.second))
+            {
+                return boost::none;
+            }
+        }
+        for (auto const& item : *types)
+        {
+            auto const meta = get_rmeta(fields.lua_state(), static_cast<std::size_t>(item.second.as<lua_Integer>()));
+            if (meta && meta->deserialize)
+            {
+                auto& slot = decoded.data_[item.first.as<std::size_t>() - 1];
+                try
+                {
+                    auto restored = meta->deserialize(slot);
+                    if (restored != sol::nil)
+                    {
+                        slot = std::move(restored);
+                    }
+                }
+                catch (std::exception const&)
+                {
+                    return boost::none;
+                }
+            }
+        }
+    }
+    return decoded;
+}
+
+} // namespace
 
 Encoding::Encoding(Keyword const& keyword)
 {
     push_back(keyword, 0, sol::nil);
 }
 
-Encoding::Encoding(sol::object value)
+bool Encoding::has_serialized_fields(sol::table const& table)
+{
+    return lua::raw_lookup(table, "haikan") != sol::nil;
+}
+
+Encoding::Encoding(sol::object value, sol::object* const decode_error)
 {
 
-    if(value.get_type() == sol::type::table)
+    if (value.get_type() == sol::type::table)
     {
         auto const as_table = value.as<sol::table>();
-        if (as_table["keywords"] != sol::nil
-            && as_table["depths"] != sol::nil
-            && as_table["data"] != sol::nil
-        )
+        if (has_serialized_fields(as_table))
         {
-            sol::table const keywords = as_table["keywords"];
-            sol::table const depths = as_table["depths"];
-            sol::table const data = as_table["data"];
-            auto const count = keywords.size();
-            keywords_.reserve(count);
-            depths_.reserve(count);
-            data_.reserve(count);
-            for (std::size_t i = 1; i <= count; ++i)
+            if (auto decoded = decode_expression(as_table))
             {
-                keywords_.push_back(keyword_from_str(keywords.get<char const*>(i)));
-                depths_.push_back(depths.get<std::size_t>(i));
-                data_.push_back(data[i]);
+                *this = std::move(*decoded);
             }
-
-            sol::object const types_object = as_table["types"];
-            if (types_object.get_type() == sol::type::table)
+            else
             {
-                sol::table const types = types_object.as<sol::table>();
-                for (std::size_t i = 0; i < count; ++i)
+                auto failure = lua::make_object(error("malformed serialized expression", "Encoding"));
+                push_back(Keyword::_Literal, 0, failure);
+                if (decode_error)
                 {
-                    sol::object const type = types[i + 1];
-                    if (type.get_type() != sol::type::number)
-                    {
-                        continue;
-                    }
-
-                    auto const meta = get_rmeta(value.lua_state(), type.as<std::size_t>());
-                    if (!meta || !meta->deserialize)
-                    {
-                        continue;
-                    }
-
-                    sol::object deserialized = meta->deserialize(data_[i]);
-                    if (deserialized != sol::nil)
-                    {
-                        data_[i] = std::move(deserialized);
-                    }
+                    *decode_error = std::move(failure);
                 }
             }
             return;
@@ -302,6 +408,7 @@ sol::object Encoding::to_object() const
     }
 
     return state.create_table_with(
+        "haikan", serialization_version,
         "keywords", std::move(keywords_out),
         "depths", std::move(depths_out),
         "data", std::move(data_out),
@@ -423,6 +530,7 @@ sol::object EncodingView::to_object() const
     }
 
     return lua::global_state().create_table_with(
+        "haikan", Encoding::serialization_version,
         "keywords", keywords_out,
         "depths", depth_out,
         "data", data_out

@@ -109,7 +109,7 @@ template <> void OnEvaluate<Keyword::Map>(Interpreter::StepToken, Interpreter::E
 
     if (HAIKAN_UNLIKELY(child.empty()))
     {
-        exec.result() = lua::create_table(0, 0);
+        exec.result() = lua::make_object(error("invalid operands", "Map"));
     }
     else if (auto stream = Stream::make(exec.result()))
     {
@@ -136,7 +136,7 @@ template <> void OnEvaluate<Keyword::Filter>(Interpreter::StepToken, Interpreter
 
     if (HAIKAN_UNLIKELY(child.empty()))
     {
-        exec.result() = lua::create_table(0, 0);
+        exec.result() = lua::make_object(error("invalid operands", "Filter"));
     }
     else if (auto stream = Stream::make(exec.result()))
     {
@@ -161,7 +161,15 @@ template <> void OnEvaluate<Keyword::Count>(Interpreter::StepToken, Interpreter:
     auto& frame = exec.frame();
     if (HAIKAN_UNLIKELY(frame.expr.child(0).empty()))
     {
-        exec.Next(&OnStreamCountEnd);
+        if (exec.result().is<std::shared_ptr<Stream>>() || is_materialized_sequence(exec.result()))
+        {
+            exec.Next(&OnStreamCountEnd);
+        }
+        else
+        {
+            exec.result() = lua::make_object(error("invalid operands", "Count"));
+            exec.Next(&Interpreter::OnReturn);
+        }
         return;
     }
 
