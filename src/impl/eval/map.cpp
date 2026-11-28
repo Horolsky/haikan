@@ -31,7 +31,7 @@ namespace {
 
 void OnStreamCountPredicate(Interpreter::Execution& exec)
 {
-    if (!exec.ResumeValue(&OnStreamCountPredicate, &Interpreter::OnStreamFail))
+    if (exec.ResumeValue(&OnStreamCountPredicate, &Interpreter::OnStreamFail) == TransitionResult::Scheduled)
     {
         return;
     }
@@ -41,7 +41,7 @@ void OnStreamCountPredicate(Interpreter::Execution& exec)
     if (predicate.is<error>())
     {
         exec.result() = std::move(predicate);
-        frame.continuation = &Interpreter::OnStreamFail;
+        exec.Next(&Interpreter::OnStreamFail);
         return;
     }
 
@@ -49,24 +49,24 @@ void OnStreamCountPredicate(Interpreter::Execution& exec)
     {
         ++frame.index;
     }
-    frame.continuation = &Interpreter::OnStreamPullSource;
+    exec.Next(&Interpreter::OnStreamPullSource);
 }
 
 void OnStreamCountValue(Interpreter::Execution& exec)
 {
-    exec.PushChild(Interpreter::Frame(exec.frame().expr.child(0)), &OnStreamCountPredicate);
+    exec.Push(Interpreter::Frame(exec.frame().expr.child(0)), &OnStreamCountPredicate);
 }
 
 void OnStreamCountEnd(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.result() = lua::make_object(frame.index);
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 void OnStreamEachPredicate(Interpreter::Execution& exec)
 {
-    if (!exec.ResumeValue(&OnStreamEachPredicate, &Interpreter::OnStreamFail))
+    if (exec.ResumeValue(&OnStreamEachPredicate, &Interpreter::OnStreamFail) == TransitionResult::Scheduled)
     {
         return;
     }
@@ -76,28 +76,28 @@ void OnStreamEachPredicate(Interpreter::Execution& exec)
     if (predicate.is<error>())
     {
         exec.result() = std::move(predicate);
-        frame.continuation = &Interpreter::OnStreamFail;
+        exec.Next(&Interpreter::OnStreamFail);
         return;
     }
     if (!predicate.as<bool>())
     {
         frame.stream.consumer->cancel();
         exec.result() = lua::make_object(false);
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
         return;
     }
-    frame.continuation = &Interpreter::OnStreamPullSource;
+    exec.Next(&Interpreter::OnStreamPullSource);
 }
 
 void OnStreamEachValue(Interpreter::Execution& exec)
 {
-    exec.PushChild(Interpreter::Frame(exec.frame().expr.child(0)), &OnStreamEachPredicate);
+    exec.Push(Interpreter::Frame(exec.frame().expr.child(0)), &OnStreamEachPredicate);
 }
 
 void OnStreamEachEnd(Interpreter::Execution& exec)
 {
     exec.result() = lua::make_object(true);
-    exec.frame().continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 } // namespace
@@ -118,7 +118,7 @@ template <> void Evaluate<Keyword::Map>(Interpreter::Execution& exec)
             [](sol::object& element, sol::object& result) {
             element = std::move(result);
             return true;
-        }, exec.policy() == EvaluationPolicy::Lazy && frame.logging.log.stack);
+        }, frame.logging.log.stack != nullptr);
         frame.logging.deferred_children = stream->stages().back().log.stack;
         exec.result() = lua::make_object(std::move(stream));
     }
@@ -126,7 +126,7 @@ template <> void Evaluate<Keyword::Map>(Interpreter::Execution& exec)
     {
         exec.result() = lua::make_object(error("invalid operands", "Map"));
     }
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 template <> void Evaluate<Keyword::Filter>(Interpreter::Execution& exec)
@@ -145,7 +145,7 @@ template <> void Evaluate<Keyword::Filter>(Interpreter::Execution& exec)
             [](sol::object&, sol::object& predicate) {
             predicate = to_predicate(std::move(predicate), "Filter");
             return !predicate.is<error>() && predicate.as<bool>();
-        }, exec.policy() == EvaluationPolicy::Lazy && frame.logging.log.stack);
+        }, frame.logging.log.stack != nullptr);
         frame.logging.deferred_children = stream->stages().back().log.stack;
         exec.result() = lua::make_object(std::move(stream));
     }
@@ -153,7 +153,7 @@ template <> void Evaluate<Keyword::Filter>(Interpreter::Execution& exec)
     {
         exec.result() = lua::make_object(error("invalid operands", "Filter"));
     }
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 template <> void Evaluate<Keyword::Count>(Interpreter::Execution& exec)
@@ -161,7 +161,7 @@ template <> void Evaluate<Keyword::Count>(Interpreter::Execution& exec)
     auto& frame = exec.frame();
     if (HAIKAN_UNLIKELY(frame.expr.child(0).empty()))
     {
-        frame.continuation = &OnStreamCountEnd;
+        exec.Next(&OnStreamCountEnd);
         return;
     }
 
@@ -169,7 +169,7 @@ template <> void Evaluate<Keyword::Count>(Interpreter::Execution& exec)
     if (!frame.stream.consumer)
     {
         exec.result() = lua::make_object(error("invalid operands", "Count"));
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
         return;
     }
     exec.RequestElement<&OnStreamCountValue, &OnStreamCountEnd>();
@@ -182,14 +182,14 @@ template <> void Evaluate<Keyword::Each>(Interpreter::Execution& exec)
     if (!frame.stream.consumer)
     {
         exec.result() = lua::make_object(error("invalid operands", "Each"));
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
         return;
     }
 
     if (HAIKAN_UNLIKELY(frame.expr.child(0).empty()))
     {
         frame.stream.consumer->cancel();
-        frame.continuation = &OnStreamEachEnd;
+        exec.Next(&OnStreamEachEnd);
         return;
     }
     exec.RequestElement<&OnStreamEachValue, &OnStreamEachEnd>();

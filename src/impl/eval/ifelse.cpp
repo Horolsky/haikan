@@ -67,22 +67,22 @@ namespace {
 
 void OnClauseSelection(Interpreter::Execution& exec)
 {
-    if (exec.ResumeValue(&OnClauseSelection))
+    if (exec.ResumeValue(&OnClauseSelection) == TransitionResult::Ready)
     {
         exec.result() = Encoding(Keyword::_Select, {Encoding(exec.result())}).to_object();
-        exec.frame().continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
     }
 }
 
 void OnClauseCondition(Interpreter::Execution& exec)
 {
-    if (!exec.ResumeValue(&OnClauseCondition))
+    if (exec.ResumeValue(&OnClauseCondition) == TransitionResult::Scheduled)
     {
         return;
     }
 
     auto& frame = exec.frame();
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
     sol::object predicate = exec.result();
     if (!predicate.is<bool>())
     {
@@ -104,13 +104,13 @@ void OnClauseCondition(Interpreter::Execution& exec)
     if (predicate.as<bool>())
     {
         exec.result() = frame.value;
-        exec.PushChild(Interpreter::Frame(frame.expr.child(1)), alternative.empty()
+        exec.Push(Interpreter::Frame(frame.expr.child(1)), alternative.empty()
             ? &OnClauseSelection : &Interpreter::OnReturnChild);
     }
     else if (!alternative.empty())
     {
         exec.result() = frame.value;
-        exec.PushChild(Interpreter::Frame(alternative), &Interpreter::OnReturnChild);
+        exec.Push(Interpreter::Frame(alternative), &Interpreter::OnReturnChild);
     }
     else
     {
@@ -128,17 +128,17 @@ template <> void Evaluate<Keyword::If>(Interpreter::Execution& exec)
     if (type != PayloadType::PlainValue)
     {
         exec.result() = lua::make_object(error("missing If", "Else"));
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
         return;
     }
     frame.value = exec.result();
-    exec.PushChild(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
+    exec.Push(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
 }
 
 template <> void Evaluate<Keyword::Elif>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
     PayloadType type;
     sol::object const value = get_payload(exec.result(), type);
     if (type == PayloadType::PlainValue)
@@ -153,13 +153,13 @@ template <> void Evaluate<Keyword::Elif>(Interpreter::Execution& exec)
 
     exec.result() = value;
     frame.value = value;
-    exec.PushChild(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
+    exec.Push(Interpreter::Frame(frame.expr.child(0)), &OnClauseCondition);
 }
 
 template <> void Evaluate<Keyword::Else>(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
     PayloadType type;
     sol::object const value = get_payload(exec.result(), type);
     if (type == PayloadType::PlainValue)
@@ -174,7 +174,7 @@ template <> void Evaluate<Keyword::Else>(Interpreter::Execution& exec)
     }
 
     exec.result() = value;
-    exec.PushChild(Interpreter::Frame(frame.expr.child(0)), &Interpreter::OnReturnChild);
+    exec.Push(Interpreter::Frame(frame.expr.child(0)), &Interpreter::OnReturnChild);
 }
 
 } // namespace eval

@@ -26,7 +26,7 @@ namespace eval {
 
 template <> void Evaluate<Keyword::Id>(Interpreter::Execution& exec)
 {
-    exec.frame().continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 template <> void Evaluate<Keyword::Q>(Interpreter::Execution& exec)
@@ -41,7 +41,7 @@ template <> void Evaluate<Keyword::Q>(Interpreter::Execution& exec)
     {
         exec.result() = frame.expr.child(0).to_object();
     }
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 } // namespace eval

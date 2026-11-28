@@ -20,12 +20,12 @@ void PushFlippedOperand(Interpreter::Execution& exec)
         depth += depth_offset;
     }
     frame.value = lua::make_object(sol::nil);
-    exec.PushChild(Interpreter::Frame(std::move(operand_expr)), &Interpreter::OnReturnChild);
+    exec.Push(Interpreter::Frame(std::move(operand_expr)), &Interpreter::OnReturnChild);
 }
 
 void OnFlipOperand(Interpreter::Execution& exec)
 {
-    if (exec.ResumeValue(&OnFlipOperand))
+    if (exec.ResumeValue(&OnFlipOperand) == TransitionResult::Ready)
     {
         PushFlippedOperand(exec);
     }
@@ -40,7 +40,7 @@ template <> void Evaluate<Keyword::Flip>(Interpreter::Execution& exec)
     frame.value = std::exchange(exec.result(), lua::make_object(sol::nil));
     if (!child.child(0).empty())
     {
-        exec.PushChild(Interpreter::Frame(child.child(0)), &OnFlipOperand);
+        exec.Push(Interpreter::Frame(child.child(0)), &OnFlipOperand);
         return;
     }
 

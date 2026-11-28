@@ -13,7 +13,7 @@ void NextJuxtBranch(Interpreter::Execution& exec);
 
 void OnJuxtBranch(Interpreter::Execution& exec)
 {
-    if (!exec.ResumeValue(&OnJuxtBranch))
+    if (exec.ResumeValue(&OnJuxtBranch) == TransitionResult::Scheduled)
     {
         return;
     }
@@ -22,7 +22,7 @@ void OnJuxtBranch(Interpreter::Execution& exec)
     if (exec.result() == sol::nil)
     {
         exec.result() = lua::make_object(error("nil branch result", "Juxt"));
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
         return;
     }
     sol::object saved = frame.value.as<sol::table>()[2];
@@ -39,13 +39,13 @@ void NextJuxtBranch(Interpreter::Execution& exec)
         // Every branch receives the original input.
         exec.result() = frame.value.as<sol::table>()[1];
         ++frame.index;
-        exec.PushChild(Interpreter::Frame(child), &OnJuxtBranch);
+        exec.Push(Interpreter::Frame(child), &OnJuxtBranch);
     }
     else
     {
         // All branches completed.
         exec.result() = frame.value.as<sol::table>()[2];
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
     }
 }
 

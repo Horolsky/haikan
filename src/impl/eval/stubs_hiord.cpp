@@ -13,7 +13,7 @@ void NotImplemented(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.result() = lua::make_object(error("not implemented", keyword_to_str(frame.expr.opcode())));
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 } // namespace

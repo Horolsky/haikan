@@ -108,22 +108,21 @@ void OnStreamFirstValue(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer->cancel();
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 void OnStreamFirstEnd(Interpreter::Execution& exec)
 {
     exec.result() = lua::make_object(haikan::null{});
-    exec.frame().continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 } // namespace
 
 template <> void Evaluate<Keyword::Arange>(Interpreter::Execution& exec)
 {
-    auto& frame = exec.frame();
     exec.result() = make_arange_stream(exec.result());
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 template <> void Evaluate<Keyword::First>(Interpreter::Execution& exec)
@@ -132,7 +131,7 @@ template <> void Evaluate<Keyword::First>(Interpreter::Execution& exec)
     frame.stream.consumer = Stream::make_and_claim(exec.result());
     if (!frame.stream.consumer)
     {
-        frame.continuation = &OnStreamFirstEnd;
+        exec.Next(&OnStreamFirstEnd);
         return;
     }
     exec.RequestElement<&OnStreamFirstValue, &OnStreamFirstEnd>();
@@ -140,7 +139,7 @@ template <> void Evaluate<Keyword::First>(Interpreter::Execution& exec)
 
 template <> void Evaluate<Keyword::ToList>(Interpreter::Execution& exec)
 {
-    if (exec.MaterializeInput(&Interpreter::OnReturn))
+    if (exec.MaterializeInput(&Interpreter::OnReturn) == TransitionResult::Scheduled)
     {
         return;
     }
@@ -151,7 +150,7 @@ template <> void Evaluate<Keyword::ToList>(Interpreter::Execution& exec)
         output[1] = exec.result() == sol::nil ? lua::make_object(haikan::null{}) : exec.result();
         exec.result() = output;
     }
-    exec.frame().continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 } // namespace eval

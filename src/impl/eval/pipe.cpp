@@ -16,11 +16,11 @@ void OnPipeNext(Interpreter::Execution& exec)
     if (!child.empty())
     {
         ++frame.index;
-        exec.PushChild(Interpreter::Frame(child), &OnPipeNext);
+        exec.Push(Interpreter::Frame(child), &OnPipeNext);
     }
     else
     {
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
     }
 }
 
@@ -28,7 +28,7 @@ void OnPipeNext(Interpreter::Execution& exec)
 
 template <> void Evaluate<Keyword::Pipe>(Interpreter::Execution& exec)
 {
-    exec.frame().continuation = &OnPipeNext;
+    exec.Next(&OnPipeNext);
 }
 
 } // namespace eval

@@ -17,13 +17,13 @@ void OnStreamFoldEnd(Interpreter::Execution& exec)
 {
     auto& frame = exec.frame();
     exec.result() = std::move(frame.value);
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 void OnStreamFoldEmpty(Interpreter::Execution& exec)
 {
     exec.result() = lua::make_object(haikan::null{});
-    exec.frame().continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
 }
 
 void ContinueFold(Interpreter::Execution& exec)
@@ -37,7 +37,7 @@ void ContinueFold(Interpreter::Execution& exec)
         if ((operation == Keyword::And && !value) || (operation == Keyword::Or && value))
         {
             frame.stream.consumer->cancel();
-            frame.continuation = &Interpreter::OnReturn;
+            exec.Next(&Interpreter::OnReturn);
             return;
         }
     }
@@ -46,7 +46,7 @@ void ContinueFold(Interpreter::Execution& exec)
 
 void OnStreamFoldResult(Interpreter::Execution& exec)
 {
-    if (exec.ResumeValue(&OnStreamFoldResult, &Interpreter::OnStreamFail))
+    if (exec.ResumeValue(&OnStreamFoldResult, &Interpreter::OnStreamFail) == TransitionResult::Ready)
     {
         ContinueFold(exec);
     }
@@ -59,7 +59,7 @@ void OnStreamFoldValue(Interpreter::Execution& exec)
     args[1] = frame.value;
     args[2] = exec.result();
     exec.result() = args;
-    exec.PushChild(Interpreter::Frame(frame.expr.child(0)), &OnStreamFoldResult);
+    exec.Push(Interpreter::Frame(frame.expr.child(0)), &OnStreamFoldResult);
 }
 
 void OnStreamFoldFirst(Interpreter::Execution& exec)
@@ -76,7 +76,7 @@ template <> void Evaluate<Keyword::Fold>(Interpreter::Execution& exec)
     if (!frame.stream.consumer)
     {
         exec.result() = lua::make_object(error("invalid operands", "Fold"));
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
         return;
     }
     exec.RequestElement<&OnStreamFoldFirst, &OnStreamFoldEmpty>();

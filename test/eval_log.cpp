@@ -33,7 +33,6 @@ struct EvalLogSample
 {
     Expression (*expr)();
     std::string expected;
-    EvaluationPolicy policy{EvaluationPolicy::Eager};
 
     friend std::ostream& operator<<(std::ostream& os, EvalLogSample const& sample)
     {
@@ -45,17 +44,6 @@ std::vector<EvalLogSample> EvalLogSamples()
 {
     return {
 
-            {[] { return Vi{1,2,3} | Map(Add(1)) | Each(Lt(3)); }, R"(
-      ┌── 1 | Add(1) = 2
-      ├── 2 | Add(1) = 3
-      ├── 3 | Add(1) = 4
-   ┌── {1,2,3} | Map(Add(1)) = {2,3,4}
-   │   ┌── 2 | Lt(3) = true
-   │   ├── 3 | Lt(3) = false
-   ├── {2,3,4} | Each(Lt(3)) = false
-□  {1,2,3} | Map(Add(1)) | Each(Lt(3)) = false
-)", EvaluationPolicy::Eager},
-
       {[] { return Vi{1,2,3} | Map(Add(1)) | Each(Lt(3)); }, R"(
       ┌── 1 | Add(1) = 2
       ├── 2 | Add(1) = 3
@@ -64,7 +52,7 @@ std::vector<EvalLogSample> EvalLogSamples()
    │   ├── 3 | Lt(3) = false
    ├── {2,3,...} | Each(Lt(3)) = false
 □  {1,2,3} | Map(Add(1)) | Each(Lt(3)) = false
-)", EvaluationPolicy::Lazy},
+)"},
 
       {[] { return 5 | Arange | Fold(Add); }, R"(
    ┌── 5 | Arange = {0,1,2,3,4}
@@ -74,7 +62,7 @@ std::vector<EvalLogSample> EvalLogSamples()
    │   ├── {6,4} | Add = 10
    ├── {0,1,2,3,4} | Fold(Add) = 10
 □  5 | Arange | Fold(Add) = 10
-)", EvaluationPolicy::Lazy},
+)"},
         {[] { return 5 | Mul(0.0); }, R"(
    ┌── 5 | Mul(0.0) = 0.0
 □  5 | Mul(0.0) = 0.0
@@ -133,21 +121,7 @@ std::vector<EvalLogSample> EvalLogSamples()
 □  Q(Add(2), Mul(2)) | ~Juxt(3) = {5,6}
 )"},
 
-      {[] { return Vi{1,2,3} | Map(Add(1)) | Each(Lt(3)); }, R"(
-      ┌── 1 | Add(1) = 2
-      ├── 2 | Add(1) = 3
-      ├── 3 | Add(1) = 4
-   ┌── {1,2,3} | Map(Add(1)) = {2,3,4}
-   │   ┌── 2 | Lt(3) = true
-   │   ├── 3 | Lt(3) = false
-   ├── {2,3,4} | Each(Lt(3)) = false
-□  {1,2,3} | Map(Add(1)) | Each(Lt(3)) = false
-)"},
     };
-
-
-
-
 
 }
 
@@ -157,15 +131,8 @@ BOOST_DATA_TEST_CASE(EvalLog, utf::data::make(EvalLogSamples()), sample)
     OperatorRegistry()
         .AddSignature(type<lua_Number>, template_list<std::vector, std::set>)
         .Connects(type<lua_Integer>, template_list<std::vector, std::set>)
-
         .AddSignature(type<lua_Integer>, template_list<std::vector, std::set>)
         .Connects(type<lua_Number>, template_list<std::vector, std::set>)
-
-
-        // .Connects(type<int>, template_list<std::vector, std::set>)
-        // .AddSignature(type<lua_Number>, template_list<std::vector, std::set>)
-        // .AddSignature(type<double>, template_list<std::vector, std::set>)
-        // .Connects(type<int>, template_list<std::vector, std::set>)
         ;
     impl::TypeRegistry tr{};
     tr.Add(type<lua_Number>);
@@ -177,7 +144,7 @@ BOOST_DATA_TEST_CASE(EvalLog, utf::data::make(EvalLogSamples()), sample)
 
     auto expr = sample.expr();
     EvalContext ctx = EvalContext::make();
-    Interpreter vm {{}, expr, ctx, sample.policy};
+    Interpreter vm {{}, expr, ctx};
     sol::object result = vm.evaluate();
 
     assert_not_an_error(result);

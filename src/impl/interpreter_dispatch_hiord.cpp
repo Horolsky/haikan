@@ -76,7 +76,7 @@ void Interpreter::OnDispatchHiOrd(Execution& exec)
     auto const keyword = frame.expr.opcode();
     if (exec.result().is<error>() && keyword != Keyword::Pipe)
     {
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
         return;
     }
     switch(keyword)

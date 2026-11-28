@@ -55,11 +55,11 @@ void Interpreter::OnEnter(Execution& exec)
             result = stream_ownership_error();
         }
     }
-    else if (exec.MaterializeInput(continuation))
+    else if (exec.MaterializeInput(continuation) == TransitionResult::Scheduled)
     {
         return;
     }
-    frame.continuation = continuation;
+    exec.Next(continuation);
 }
 
 void Interpreter::OnEvalParam(Execution& exec)
@@ -69,7 +69,7 @@ void Interpreter::OnEvalParam(Execution& exec)
     if (result.is<error>()
         && frame.expr.opcode() != Keyword::D && frame.expr.opcode() != Keyword::IsErr)
     {
-        frame.continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
         return;
     }
     auto const child = frame.expr.child(0);
@@ -77,7 +77,7 @@ void Interpreter::OnEvalParam(Execution& exec)
 
     if (child.empty())
     {
-        frame.continuation = &Interpreter::OnExecute;
+        exec.Next(&Interpreter::OnExecute);
     }
     else
     {
@@ -85,23 +85,23 @@ void Interpreter::OnEvalParam(Execution& exec)
             result, lua::make_object(sol::nil)
         );
 
-        exec.PushChild(Frame(child), &Interpreter::OnResumeParam);
+        exec.Push(Frame(child), &Interpreter::OnResumeParam);
     }
 }
 
 void Interpreter::OnResumeParam(Execution& exec)
 {
-    if (exec.ResumeValue(&Interpreter::OnResumeParam))
+    if (exec.ResumeValue(&Interpreter::OnResumeParam) == TransitionResult::Ready)
     {
-        exec.frame().continuation = &Interpreter::OnExecute;
+        exec.Next(&Interpreter::OnExecute);
     }
 }
 
 void Interpreter::OnReturnChild(Execution& exec)
 {
-    if (exec.ResumeValue(&Interpreter::OnReturnChild))
+    if (exec.MaterializeInput(&Interpreter::OnReturnChild) == TransitionResult::Ready)
     {
-        exec.frame().continuation = &Interpreter::OnReturn;
+        exec.Next(&Interpreter::OnReturn);
     }
 }
 
@@ -110,7 +110,7 @@ void Interpreter::OnExecute(Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
-    frame.continuation = &Interpreter::OnReturn;
+    exec.Next(&Interpreter::OnReturn);
     auto const child = frame.expr.child(0);
     Keyword const k = frame.expr.opcode();
     auto const kattr = keyword_attributes(k);
@@ -161,10 +161,10 @@ void Interpreter::OnReturn(Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
-    bool const boundary = exec.policy() == EvaluationPolicy::Eager || exec.vm_.stack_.size() == 1;
+    bool const boundary = exec.vm_.stack_.size() == 1;
     if (boundary && result.is<std::shared_ptr<Stream>>())
     {
-        exec.MaterializeInput(&Interpreter::OnReturn);
+        (void)exec.MaterializeInput(&Interpreter::OnReturn);
         return;
     }
 
@@ -185,74 +185,70 @@ void Interpreter::OnReturn(Execution& exec)
         }
         frame.logging.log.stack->push_back(std::move(record));
     }
-    exec.vm_.stack_.pop_front();
+    exec.Pop();
 }
 
-Interpreter::Frame& Interpreter::Execution::PushChild(Frame child, State const resume)
+Interpreter::Frame& Interpreter::Execution::Push(Frame child, State const resume)
 {
     auto& parent = frame();
     child.logging.log = parent.logging.log;
     child.logging.depth_offset = parent.logging.depth_offset;
-    parent.continuation = resume;
+    Next(resume);
     vm_.stack_.push_front(std::move(child));
     return frame();
 }
 
-bool Interpreter::Execution::ResumeValue(State const resume, State const fail)
+TransitionResult Interpreter::Execution::ResumeValue(State const resume, State const fail)
 {
     if (result().is<error>())
     {
-        frame().continuation = fail;
-        return false;
+        Next(fail);
+        return TransitionResult::Scheduled;
     }
     // A lazy stream result can suspend the same handler again while it materializes.
-    return !MaterializeInput(resume);
+    return MaterializeInput(resume);
 }
 
-bool Interpreter::Execution::MaterializeInput(State const continuation)
+TransitionResult Interpreter::Execution::MaterializeInput(State const continuation)
 {
     if (!result().is<std::shared_ptr<Stream>>())
     {
-        return false;
+        return TransitionResult::Ready;
     }
 
     auto cursor = result().as<std::shared_ptr<Stream>>()->claim();
     if (!cursor)
     {
         result() = stream_ownership_error();
-        frame().continuation = continuation;
-        return true;
+        Next(continuation);
+        return TransitionResult::Scheduled;
     }
 
-    Frame boundary{EncodingView{}, &Interpreter::OnStreamMaterialize};
+    Frame boundary{EncodingView{}, &Interpreter::OnStreamPullSource};
     boundary.stream.consumer = std::move(cursor);
     boundary.value = lua::create_table(0, 0);
-    PushChild(std::move(boundary), continuation);
-    return true;
-}
-
-void Interpreter::OnStreamMaterialize(Execution& exec)
-{
-    exec.RequestElement<&Interpreter::OnStreamMaterializeValue, &Interpreter::OnStreamMaterializeEnd,
+    Push(std::move(boundary), continuation);
+    RequestElement<&Interpreter::OnStreamMaterializeValue, &Interpreter::OnStreamMaterializeEnd,
                    &Interpreter::OnStreamPopFrame>();
+    return TransitionResult::Scheduled;
 }
 
 void Interpreter::OnStreamMaterializeValue(Execution& exec)
 {
     auto& frame = exec.frame();
     frame.value.as<sol::table>()[++frame.index] = exec.result();
-    frame.continuation = &Interpreter::OnStreamPullSource;
+    exec.Next(&Interpreter::OnStreamPullSource);
 }
 
 void Interpreter::OnStreamMaterializeEnd(Execution& exec)
 {
     exec.result() = std::move(exec.frame().value);
-    exec.vm_.stack_.pop_front();
+    exec.Pop();
 }
 
 void Interpreter::OnStreamPopFrame(Execution& exec)
 {
-    exec.vm_.stack_.pop_front();
+    exec.Pop();
 }
 
 void Interpreter::Step()
@@ -269,26 +265,26 @@ void Interpreter::OnStreamPullSource(Execution& exec)
     auto pulled = stream.consumer->pull();
     if (!pulled)
     {
-        frame.continuation = stream.request->on_end;
+        exec.Next(stream.request->on_end);
         return;
     }
 
     if (*pulled == sol::nil)
     {
         result = lua::make_object(error("nil stream element", "Stream"));
-        frame.continuation = &Interpreter::OnStreamFail;
+        exec.Next(&Interpreter::OnStreamFail);
         return;
     }
     if (pulled->is<error>())
     {
         result = std::move(*pulled);
-        frame.continuation = &Interpreter::OnStreamFail;
+        exec.Next(&Interpreter::OnStreamFail);
         return;
     }
 
     stream.value = std::move(*pulled);
     stream.stage = 0;
-    frame.continuation = &Interpreter::OnStreamApplyStage;
+    exec.Next(&Interpreter::OnStreamApplyStage);
 }
 
 void Interpreter::OnStreamApplyStage(Execution& exec)
@@ -300,13 +296,13 @@ void Interpreter::OnStreamApplyStage(Execution& exec)
     if (stream.stage == stages.size())
     {
         result = std::move(stream.value);
-        frame.continuation = stream.request->on_value;
+        exec.Next(stream.request->on_value);
         return;
     }
 
     auto const& stage = stages[stream.stage];
     result = stream.value;
-    auto& child = exec.PushChild(Frame(EncodingView(*stage.expression)), &Interpreter::OnStreamResumeStage);
+    auto& child = exec.Push(Frame(EncodingView(*stage.expression)), &Interpreter::OnStreamResumeStage);
     if (stage.log.stack)
     {
         child.logging.log = stage.log;
@@ -317,7 +313,7 @@ void Interpreter::OnStreamApplyStage(Execution& exec)
 void Interpreter::OnStreamResumeStage(Execution& exec)
 {
     auto& result = exec.result();
-    if (!exec.ResumeValue(&Interpreter::OnStreamResumeStage, &Interpreter::OnStreamFail))
+    if (exec.ResumeValue(&Interpreter::OnStreamResumeStage, &Interpreter::OnStreamFail) == TransitionResult::Scheduled)
     {
         return;
     }
@@ -327,14 +323,14 @@ void Interpreter::OnStreamResumeStage(Execution& exec)
     auto const& stage = stream.consumer->stages()[stream.stage];
     if (!stage.resume(stream.value, result))
     {
-        frame.continuation = result.is<error>()
-            ? &Interpreter::OnStreamFail : &Interpreter::OnStreamPullSource;
+        exec.Next(result.is<error>()
+            ? &Interpreter::OnStreamFail : &Interpreter::OnStreamPullSource);
         return;
     }
     if (stream.value == sol::nil)
     {
         result = lua::make_object(error("nil stream element", "Stream"));
-        frame.continuation = &Interpreter::OnStreamFail;
+        exec.Next(&Interpreter::OnStreamFail);
         return;
     }
     if (stage.trace)
@@ -342,14 +338,14 @@ void Interpreter::OnStreamResumeStage(Execution& exec)
         stage.trace->values.push_back(stream.value);
     }
     ++stream.stage;
-    frame.continuation = &Interpreter::OnStreamApplyStage;
+    exec.Next(&Interpreter::OnStreamApplyStage);
 }
 
 void Interpreter::OnStreamFail(Execution& exec)
 {
     auto& frame = exec.frame();
     frame.stream.consumer->cancel();
-    frame.continuation = frame.stream.request->on_error;
+    exec.Next(frame.stream.request->on_error);
 }
 
 

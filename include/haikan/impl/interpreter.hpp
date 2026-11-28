@@ -25,14 +25,8 @@
 namespace haikan {
 namespace impl {
 
-/** Controls where sequence pipelines are materialized. */
-enum class EvaluationPolicy
-{
-    /** Preserve an evaluation boundary after every stream-producing keyword. */
-    Eager,
-    /** Fuse composable stages and materialize only at terminals or escape. */
-    Lazy
-};
+// Ready: continue the current handler. Scheduled: stop; the next Step owns control.
+enum class TransitionResult { Ready, Scheduled };
 
 class Interpreter
 {
@@ -56,7 +50,6 @@ private:
     static void OnDispatchHiOrd(Execution&);
     static void OnStreamApplyStage(Execution&);
     static void OnStreamResumeStage(Execution&);
-    static void OnStreamMaterialize(Execution&);
     static void OnStreamMaterializeValue(Execution&);
     static void OnStreamMaterializeEnd(Execution&);
     static void OnStreamPopFrame(Execution&);
@@ -80,7 +73,12 @@ public:
         std::shared_ptr<Encoding const> owned_expr{};
         EncodingView expr;
         sol::object value{lua::make_object(sol::nil)};
+    private:
+        friend class Interpreter;
+        friend class Execution;
         State continuation {&Interpreter::OnEnter};
+
+    public:
         std::size_t index{0};
 
         struct
@@ -137,27 +135,31 @@ public:
 
         Interpreter& vm_;
 
+        // Raw pop: completion handlers must perform logging/result updates first.
+        void Pop() noexcept { vm_.stack_.pop_front(); }
+
     public:
         Frame& frame() noexcept { return vm_.stack_.front(); }
         sol::object& result() noexcept { return vm_.register_; }
-        EvaluationPolicy policy() const noexcept { return vm_.policy_; }
 
-        Frame& PushChild(Frame child, State resume);
-        bool MaterializeInput(State continuation);
-        bool ResumeValue(State resume, State fail = &Interpreter::OnReturn);
+        // Primitive control transitions (rewrite, push, pop).
+        void Next(State next) noexcept { frame().continuation = next; }
+        Frame& Push(Frame child, State resume);
+
+        [[nodiscard]] TransitionResult MaterializeInput(State continuation);
+        [[nodiscard]] TransitionResult ResumeValue(State resume, State fail = &Interpreter::OnReturn);
 
         template <State Value, State End, State Fail = &Interpreter::OnReturn>
         void RequestElement()
         {
             static constexpr StreamRequest request{Value, End, Fail};
             frame().stream.request = &request;
-            frame().continuation = &Interpreter::OnStreamPullSource;
+            Next(&Interpreter::OnStreamPullSource);
         }
     };
 
-    Interpreter(sol::object arg, EncodingView expr, EvalContext ctx = {},
-                EvaluationPolicy policy = EvaluationPolicy::Eager)
-        : register_{std::move(arg)}, policy_{policy}
+    Interpreter(sol::object arg, EncodingView expr, EvalContext ctx = {})
+        : register_{std::move(arg)}
     {
         stack_.push_front(Frame{expr});
         stack_.front().logging.log = ctx.log;
@@ -167,21 +169,11 @@ public:
         }
     }
 
-    Interpreter(sol::object arg, EncodingView expr, EvaluationPolicy policy)
-        : Interpreter(std::move(arg), expr, EvalContext{}, policy)
+    Interpreter(sol::object arg, Expression const& expr, EvalContext ctx = {})
+        : Interpreter(std::move(arg), expr.encoding_view(), ctx)
     {
     }
 
-    Interpreter(sol::object arg, Expression const& expr, EvalContext ctx = {},
-                EvaluationPolicy policy = EvaluationPolicy::Eager)
-        : Interpreter(std::move(arg), expr.encoding_view(), ctx, policy)
-    {
-    }
-
-    Interpreter(sol::object arg, Expression const& expr, EvaluationPolicy policy)
-        : Interpreter(std::move(arg), expr.encoding_view(), EvalContext{}, policy)
-    {
-    }
 
     sol::object evaluate()
     {
@@ -195,7 +187,6 @@ public:
 private:
 
     sol::object register_;
-    EvaluationPolicy policy_;
     std::deque<Frame> stack_{};
 
     template <Keyword K>
