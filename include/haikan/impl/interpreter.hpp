@@ -56,18 +56,21 @@ public:
     static Transition OnReturnChild;
     static Transition OnStreamPullSource;
     static Transition OnStreamFail;
+    static Transition OnNotImplemented;
 
 private:
 
     static Transition OnEnter;
     static Transition OnEvalInput;
     static Transition OnExecute;
-    static Transition OnDispatchHiOrd;
     static Transition OnStreamApplyStage;
     static Transition OnStreamResumeStage;
     static Transition OnStreamMaterializeValue;
     static Transition OnStreamMaterializeEnd;
     static Transition OnStreamPopFrame;
+
+
+    static State SelectHiOrd(Keyword const);
 
     // Return continuations for a consumer's outstanding element request.
     struct StreamRequest

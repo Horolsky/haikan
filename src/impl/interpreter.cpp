@@ -22,6 +22,14 @@ sol::object stream_ownership_error()
 
 } // namespace
 
+
+void Interpreter::OnNotImplemented(Interpreter::StepToken, Interpreter::Execution& exec)
+{
+    auto& frame = exec.frame();
+    exec.result() = lua::make_object(error("not implemented", keyword_to_str(frame.opcode())));
+    exec.Next(&Interpreter::OnReturn);
+}
+
 void Interpreter::OnEnter(StepToken, Execution& exec)
 {
     auto& result = exec.result();
@@ -71,7 +79,7 @@ void Interpreter::OnEvalInput(StepToken, Execution& exec)
     }
     if (kattr & attr::is_hiord)
     {
-        exec.Next(&Interpreter::OnDispatchHiOrd);
+        exec.Next(SelectHiOrd(frame.opcode()));
         return;
     }
 
