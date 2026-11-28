@@ -52,7 +52,6 @@ private:
     static void OnEnter(Execution&);
     static void OnEvalParam(Execution&);
     static void OnResumeParam(Execution&);
-    static void OnResolveArgs(Execution&);
     static void OnExecute(Execution&);
     static void OnDispatchHiOrd(Execution&);
     static void OnStreamApplyStage(Execution&);
@@ -83,10 +82,6 @@ public:
         sol::object value{lua::make_object(sol::nil)};
         State continuation {&Interpreter::OnEnter};
         std::size_t index{0};
-        struct {
-            sol::object lhs{lua::make_object(sol::nil)};
-            sol::object rhs{lua::make_object(sol::nil)};
-        } args;
 
         struct
         {

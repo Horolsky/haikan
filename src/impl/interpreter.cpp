@@ -77,7 +77,7 @@ void Interpreter::OnEvalParam(Execution& exec)
 
     if (child.empty())
     {
-        frame.continuation = &Interpreter::OnResolveArgs;
+        frame.continuation = &Interpreter::OnExecute;
     }
     else
     {
@@ -93,7 +93,7 @@ void Interpreter::OnResumeParam(Execution& exec)
 {
     if (exec.ResumeValue(&Interpreter::OnResumeParam))
     {
-        exec.frame().continuation = &Interpreter::OnResolveArgs;
+        exec.frame().continuation = &Interpreter::OnExecute;
     }
 }
 
@@ -105,23 +105,30 @@ void Interpreter::OnReturnChild(Execution& exec)
     }
 }
 
-void Interpreter::OnResolveArgs(Execution& exec)
+
+void Interpreter::OnExecute(Execution& exec)
 {
     auto& result = exec.result();
     auto& frame = exec.frame();
+    frame.continuation = &Interpreter::OnReturn;
     auto const child = frame.expr.child(0);
-    auto const kattr = keyword_attributes(frame.expr.opcode());
+    Keyword const k = frame.expr.opcode();
+    auto const kattr = keyword_attributes(k);
+
+    sol::object lhs = result;
+    sol::object rhs = lua::make_object(haikan::null{});
+
     if (kattr & (attr::is_literal | attr::is_preproc))
     {
-        frame.args.lhs = result;
-        frame.args.rhs = frame.expr.data();
+        // lhs = result;
+        rhs = frame.expr.data();
     }
     else if (kattr & attr::is_binary)
     {
         if (!child.empty())
         {
-            frame.args.lhs = frame.value;
-            frame.args.rhs = result;
+            lhs = frame.value;
+            rhs = result;
         }
         else if (result.get_type() == sol::type::table
                  || (result.get_type() == sol::type::userdata
@@ -129,34 +136,11 @@ void Interpreter::OnResolveArgs(Execution& exec)
                      && !result.is<error>()))
         {
             sol::table const args = result.as<sol::table>();
-            frame.args.lhs = args[1];
-            frame.args.rhs = args[2];
-        }
-        else
-        {
-            frame.args.lhs = result;
-            frame.args.rhs = lua::make_object(sol::nil);
+            lhs = args[1];
+            rhs = args[2];
         }
     }
-    else
-    {
-        frame.args.lhs = result;
-    }
 
-    frame.continuation = &Interpreter::OnExecute;
-}
-
-void Interpreter::OnExecute(Execution& exec)
-{
-    auto& result = exec.result();
-    auto& frame = exec.frame();
-    frame.continuation = &Interpreter::OnReturn;
-
-    auto const& lhs = frame.args.lhs;
-    auto const& rhs = frame.args.rhs;
-
-    Keyword const k = frame.expr.opcode();
-    auto const kattr = keyword_attributes(k);
 
     if (kattr & attr::is_operator)
     {
