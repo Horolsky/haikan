@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include <boost/iostreams/device/array.hpp>
+#include <boost/iostreams/stream.hpp>
 #include <boost/optional.hpp>
 #include <boost/utility/string_view.hpp>
 
@@ -20,6 +22,7 @@
 #include "haikan/error.hpp"
 #include "haikan/reflection_meta.hpp"
 #include "haikan/impl/encoding.hpp"
+#include "haikan/impl/expression_grammar.hpp"
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/keyword_attributes.hpp"
 #include "haikan/impl/keyword_tag_invoke.hpp"
@@ -27,12 +30,43 @@
 #include "haikan/impl/lua_json_conversion.hpp"
 #include "haikan/logger.hpp"
 #include "haikan/impl/lua_state.hpp"
+#include "haikan/impl/pp.hpp"
 
 
 namespace haikan {
 namespace impl {
 
 constexpr lua_Integer Encoding::serialization_version;
+
+bool is_native_encoding(lua_State* const state, int const index) noexcept
+{
+    if (state == nullptr || lua_type(state, index) != LUA_TUSERDATA)
+    {
+        return false;
+    }
+    if (lua_getmetatable(state, index) == 0)
+    {
+        return false;
+    }
+    lua_pushliteral(state, "__haikan_encoding");
+    lua_rawget(state, -2);
+    bool const result = lua_toboolean(state, -1) != 0;
+    lua_pop(state, 2);
+    return result;
+}
+
+bool is_native_encoding(sol::object const& value) noexcept
+{
+    if (!value.valid() || value.lua_state() == nullptr
+        || value.get_type() != sol::type::userdata)
+    {
+        return false;
+    }
+    value.push();
+    bool const result = is_native_encoding(value.lua_state(), -1);
+    lua_pop(value.lua_state(), 1);
+    return result;
+}
 
 namespace {
 
@@ -48,6 +82,27 @@ boost::optional<lua_Integer> read_integer(sol::object const& value)
     auto const integer = lua_tointegerx(state, -1, &valid);
     lua_pop(state, 1);
     return valid ? boost::optional<lua_Integer>(integer) : boost::none;
+}
+
+bool object_equal(sol::object const& lhs, sol::object const& rhs)
+{
+    if (HAIKAN_UNLIKELY(!lhs.valid()))
+    {
+        return !rhs.valid() || (rhs.lua_state() != nullptr && rhs == sol::nil);
+    }
+    if (HAIKAN_UNLIKELY(!rhs.valid()))
+    {
+        return lhs.lua_state() != nullptr && lhs == sol::nil;
+    }
+    if (HAIKAN_UNLIKELY(lhs.lua_state() == nullptr || rhs.lua_state() == nullptr))
+    {
+        return lhs.lua_state() == rhs.lua_state();
+    }
+    if (HAIKAN_UNLIKELY(is_native_encoding(lhs) && is_native_encoding(rhs)))
+    {
+        return lhs.as<Encoding>() == rhs.as<Encoding>();
+    }
+    return lhs == rhs;
 }
 
 // Lua omits nil entries. Data and type metadata are sparse, but any
@@ -175,6 +230,15 @@ bool Encoding::has_serialized_fields(sol::table const& table)
 Encoding::Encoding(sol::object value, sol::object* const decode_error)
 {
 
+    if (is_native_encoding(value))
+    {
+        Encoding const& native = value.as<Encoding const&>();
+        keywords_ = native.keywords_;
+        depths_ = native.depths_;
+        data_ = native.data_;
+        return;
+    }
+
     if (value.get_type() == sol::type::table)
     {
         auto const as_table = value.as<sol::table>();
@@ -248,7 +312,7 @@ bool Encoding::operator==(Encoding const& o) const
 {
     return (keywords_ == o.keywords_)
     && (depths_ == o.depths_)
-    && (data_ == o.data_);
+    && std::equal(data_.begin(), data_.end(), o.data_.begin(), object_equal);
 }
 
 bool Encoding::operator!=(Encoding const& o) const
@@ -287,6 +351,26 @@ void Encoding::append_to_root(Encoding tail)
     depths_.resize(offset + tail_size);
     std::transform(tail.depths_.begin(), tail.depths_.end(), depths_.begin() + offset,
         [](std::size_t const value) { return value + 1; });
+}
+
+void Encoding::append_to_root(EncodingView const tail)
+{
+    auto const offset = size();
+    auto const tail_size = tail.size();
+    if (tail_size == 0)
+    {
+        return;
+    }
+
+    keywords_.reserve(offset + tail_size);
+    depths_.reserve(offset + tail_size);
+    data_.reserve(offset + tail_size);
+    for (auto const row : tail)
+    {
+        keywords_.push_back(row.keyword);
+        depths_.push_back(row.depth + 1);
+        data_.push_back(*row.data);
+    }
 }
 
 
@@ -459,7 +543,7 @@ bool EncodingView::operator==(EncodingView const& o) const
     {
         if (depths_[i] - lhs_base != o.depths_[i] - rhs_base) return false;
     }
-    return std::equal(data_, data_ + size_, o.data_);
+    return std::equal(data_, data_ + size_, o.data_, object_equal);
 }
 
 Encoding EncodingView::freeze() const
@@ -535,6 +619,45 @@ sol::object EncodingView::to_object() const
         "depths", depth_out,
         "data", data_out
     );
+}
+
+sol::object EncodingView::to_value() const
+{
+    if (empty())
+    {
+        return lua::make_object(sol::nil);
+    }
+
+    switch (opcode())
+    {
+    case Keyword::_Literal:
+    case Keyword::PreProc:
+    case Keyword::Link:
+        return data_[0];
+    default:
+        break;
+    }
+
+    sol::state_view state = lua::global_state();
+    for (std::size_t i = 0; i < size_; ++i)
+    {
+        if (data_[i].valid() && data_[i].lua_state() != nullptr)
+        {
+            state = sol::state_view(data_[i].lua_state());
+            break;
+        }
+    }
+    auto result = sol::make_object(state, freeze());
+    result.push();
+    if (lua_getmetatable(state.lua_state(), -1) != 0)
+    {
+        lua_pushliteral(state.lua_state(), "__haikan_encoding");
+        lua_pushboolean(state.lua_state(), 1);
+        lua_rawset(state.lua_state(), -3);
+        lua_pop(state.lua_state(), 1);
+    }
+    lua_pop(state.lua_state(), 1);
+    return result;
 }
 
 boost::json::value EncodingView::to_json() const
@@ -725,6 +848,47 @@ EncodingView EncodingView::traverse_siblings(std::size_t const node, std::size_t
         ++offset;
     }
     return slice(node, offset);
+}
+
+
+
+std::string EncodingView::prettify() const
+try
+{
+    std::string out;
+    std::back_insert_iterator<std::string> sink(out);
+
+    impl::ExpressionGrammar<std::back_insert_iterator<std::string>> gen;
+    boost::spirit::karma::generate(sink, gen, *this);
+
+    return out;
+}
+catch (std::exception const& e)
+{
+    return std::string("<Haikan prettify error: ") + e.what() + ">";
+}
+
+std::ostream& EncodingView::prettify_to(std::ostream& os) const
+{
+    boost::spirit::ostream_iterator sink(os);
+    impl::ExpressionGrammar<boost::spirit::ostream_iterator> gen;
+    boost::spirit::karma::generate(sink, gen, *this);
+
+    return os;
+}
+
+
+void EncodingView::prettify_to(char* buff, std::size_t n) const
+{
+    if (n == 0)
+    {
+        return;
+    }
+    boost::iostreams::stream<boost::iostreams::array_sink> stream(buff, n);
+    prettify_to(stream);
+    stream.flush();
+    auto const written = stream.tellp();
+    buff[written < 0 ? n - 1 : std::min(static_cast<std::size_t>(written), n - 1)] = '\0';
 }
 
 

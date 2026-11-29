@@ -8,6 +8,7 @@
 #include <boost/test/data/test_case.hpp>
 
 #include <boost/variant2.hpp>
+#include <sstream>
 #include <utility>
 
 
@@ -16,6 +17,8 @@
 #include "haikan/impl/operator_table.hpp"
 #include "haikan/impl/type_registry.hpp"
 #include "haikan/impl/interpreter.hpp"
+#include "haikan/impl/lua_json_conversion.hpp"
+#include "haikan/impl/lua_stream.hpp"
 
 
 #include "fixture/samples.hpp"
@@ -97,6 +100,86 @@ BOOST_AUTO_TEST_CASE(CanonicalAndExplicitHigherOrderDecodeTheSameExpression)
     auto const canonical_result = Interpreter{nil, (input & Q(Bool | Not)) | Map}.evaluate();
     BOOST_CHECK_EQUAL(Expression(canonical_result).prettify(), "{true,false}");
     BOOST_CHECK_EQUAL(Expression(canonical_result).prettify(), Expression(explicit_result).prettify());
+}
+
+BOOST_AUTO_TEST_CASE(NestedNativeQuotationsOutliveTheirEvaluationFrames)
+{
+    auto const nil = lua::make_object(sol::nil);
+    sol::object escaped;
+    {
+        Expression const nested = Q(Q(Add(1)));
+        escaped = Interpreter{nil, nested}.evaluate();
+    }
+
+    BOOST_REQUIRE(escaped.is<Encoding>());
+    auto const inner = Interpreter{nil, Expression(escaped)}.evaluate();
+    BOOST_REQUIRE(inner.is<Encoding>());
+    auto const result = Interpreter{lua::make_object(41), Expression(inner)}.evaluate();
+    BOOST_REQUIRE(result.is<lua_Integer>());
+    BOOST_CHECK_EQUAL(result.as<lua_Integer>(), 42);
+}
+
+BOOST_AUTO_TEST_CASE(ScalarQuotationPreservesLuaPayloadIdentity)
+{
+    auto table = lua::global_state().create_table_with("value", 42);
+    auto const result = Interpreter{lua::make_object(sol::nil), Q(Expression(sol::object(table)))}.evaluate();
+
+    BOOST_REQUIRE(result.is<sol::table>());
+    BOOST_CHECK(result.as<sol::table>() == table);
+}
+
+BOOST_AUTO_TEST_CASE(NativeExpressionEqualityIsStructural)
+{
+    auto const nil = lua::make_object(sol::nil);
+    auto const equal = Interpreter{nil, Q(Add(1)) | Eq(Q(Add(1)))}.evaluate();
+    auto const unequal = Interpreter{nil, Q(Add(1)) | Eq(Q(Add(2)))}.evaluate();
+
+    BOOST_REQUIRE(equal.is<bool>());
+    BOOST_REQUIRE(unequal.is<bool>());
+    BOOST_CHECK(equal.as<bool>());
+    BOOST_CHECK(!unequal.as<bool>());
+}
+
+BOOST_AUTO_TEST_CASE(FlipRecognizesNativeExpressionOperands)
+{
+    auto const nil = lua::make_object(sol::nil);
+    auto const result = Interpreter{nil, Q(Add(1)) | Flip(Q)}.evaluate();
+
+    BOOST_REQUIRE(result.is<Encoding>());
+    BOOST_CHECK(result.as<Encoding>() == Expression(Add(1)).encoding_view().freeze());
+}
+
+BOOST_AUTO_TEST_CASE(NativeExpressionsSupportExplicitSerializationRoundTrips)
+{
+    auto const nil = lua::make_object(sol::nil);
+    auto const native = Interpreter{nil, Q(Pipe(Add(1), Mul(2)))}.evaluate();
+    BOOST_REQUIRE(native.is<Encoding>());
+
+    auto const serialized = haikan::to_plain_lua(native);
+    BOOST_REQUIRE(serialized.is<sol::table>());
+    Encoding const restored(serialized);
+    BOOST_CHECK(restored == native.as<Encoding>());
+
+    auto const json = lua_to_json(serialized);
+    BOOST_REQUIRE(json);
+    BOOST_REQUIRE(json->is_object());
+    BOOST_CHECK_EQUAL(json->as_object().at("haikan").as_int64(), Encoding::serialization_version);
+
+    std::ostringstream output;
+    lua_to_stream(output, native, 0, false);
+    BOOST_CHECK_EQUAL(output.str(), "Add(1) | Mul(2)");
+}
+
+BOOST_AUTO_TEST_CASE(NativeExpressionAstIsOpaqueToLua)
+{
+    auto state = lua::global_state();
+    auto const native = Interpreter{lua::make_object(sol::nil), Q(Add(1))}.evaluate();
+    state["native_expression"] = native;
+
+    auto* const raw_state = state.lua_state();
+    BOOST_REQUIRE_EQUAL(luaL_loadstring(raw_state, "return native_expression.keywords"), LUA_OK);
+    BOOST_CHECK(lua_pcall(raw_state, 0, 1, 0) != LUA_OK);
+    lua_pop(raw_state, 1);
 }
 
 BOOST_AUTO_TEST_CASE(DefaultOperatorAcceptsEitherOperandAlone)

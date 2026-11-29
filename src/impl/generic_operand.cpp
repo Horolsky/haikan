@@ -5,6 +5,7 @@
  */
 
 #include "haikan/impl/generic_operand.hpp"
+#include "haikan/impl/encoding.hpp"
 #include "haikan/impl/operators.hpp"
 #include "haikan/null.hpp"
 
@@ -103,6 +104,16 @@ GenericOperand evaluate(F&& f, GenericOperand const& lhs, GenericOperand const& 
             return f(lhs.lua_state(), haikan::null{}, haikan::null{});
         }
         if (lhs_null || rhs_null)
+        {
+            return evaluate_heterogeneous(f, lhs, BOOST_CURRENT_FUNCTION);
+        }
+        bool const lhs_encoding = is_native_encoding(lhs);
+        bool const rhs_encoding = is_native_encoding(rhs);
+        if (lhs_encoding && rhs_encoding)
+        {
+            return f(lhs.lua_state(), lhs.as<Encoding>(), rhs.as<Encoding>());
+        }
+        if (lhs_encoding || rhs_encoding)
         {
             return evaluate_heterogeneous(f, lhs, BOOST_CURRENT_FUNCTION);
         }

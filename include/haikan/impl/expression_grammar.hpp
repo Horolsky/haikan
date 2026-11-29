@@ -6,12 +6,16 @@
 
 #pragma once
 
+#include <sstream>
+
 #include <boost/phoenix/phoenix.hpp>
 #include <boost/spirit/include/karma.hpp>
 
-#include "haikan/impl/expression.hpp"
+#include "haikan/impl/encoding.hpp"
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/keyword_grammar.hpp"
+#include "haikan/impl/lua_stream.hpp"
+
 
 namespace haikan {
 namespace impl {

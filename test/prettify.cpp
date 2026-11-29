@@ -18,8 +18,17 @@ BOOST_AUTO_TEST_CASE(PrettifyExpressionTostaticBuffer)
     auto e = (Fold(Add) & Size) | Div | Eq(2.5E0) | Not;
     char buff[100];
 
-    e.prettify_to(buff);
+    auto const view = e.encoding_view();
+    view.prettify_to(buff);
     BOOST_CHECK_EQUAL(buff, "(Fold(Add) & Size) | Div | Eq(2.5) | Not");
+
+    char short_buffer[5];
+    view.prettify_to(short_buffer);
+    BOOST_CHECK_EQUAL(short_buffer, "(Fol");
+
+    char untouched = 'x';
+    view.prettify_to(&untouched, 0);
+    BOOST_CHECK_EQUAL(untouched, 'x');
 }
 
 
@@ -30,8 +39,8 @@ BOOST_AUTO_TEST_CASE(PrettifyExpression)
     BOOST_TEST_INFO("Expected: " #e); \
     BOOST_TEST_INFO("     Got: " << (e).prettify()); \
     BOOST_TEST_INFO(" to_json: " << (e).to_json()); \
-    {BOOST_CHECK_EQUAL((e).prettify(), #e); }\
-    { std::stringstream ss; (e).prettify_to(ss); \
+    {BOOST_CHECK_EQUAL((e).encoding_view().prettify(), #e); }\
+    { std::stringstream ss; (e).encoding_view().prettify_to(ss); \
         BOOST_CHECK_EQUAL(ss.str(), #e); }
 
     TEST_PRETIFY(   (Fold(Add) & Size) | Div | Eq(2.5) | Not      )

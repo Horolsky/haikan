@@ -11,6 +11,7 @@
 #include <iterator>
 #include <list>
 #include <ostream>
+#include <string>
 #include <vector>
 
 #include <boost/json.hpp>
@@ -26,6 +27,8 @@
 
 namespace haikan {
 namespace impl {
+
+class EncodingView;
 
 struct Encoding
 {
@@ -66,6 +69,9 @@ struct Encoding
 
     void append_to_root(Encoding tail);
 
+    /// Append a borrowed subtree without first materializing an Encoding.
+    void append_to_root(EncodingView tail);
+
     /// Single-pass preprocessing, return true if no multipass tokens left
     bool preprocess();
 
@@ -80,6 +86,10 @@ struct Encoding
     sol::object to_object() const;
 
 };
+
+/// Exact marker check; unlike sol's generic usertype check, rejects unrelated userdata.
+bool is_native_encoding(sol::object const& value) noexcept;
+bool is_native_encoding(lua_State* state, int index) noexcept;
 
 class EncodingView
 {
@@ -166,6 +176,9 @@ public:
 
     sol::object to_object() const;
 
+    /// Return a scalar payload directly, or an owned native expression value.
+    sol::object to_value() const;
+
     boost::json::value to_json() const;
 
     /// Return subexpresion at start index + offset
@@ -199,6 +212,16 @@ public:
     sol::object data() const noexcept
     {
         return data_ ? *data_ : sol::nil;
+    }
+
+
+    std::string prettify() const;
+    std::ostream& prettify_to(std::ostream& os) const;
+    void prettify_to(char* buff, std::size_t n) const;
+    template <std::size_t N>
+    void prettify_to(char (&buff)[N]) const
+    {
+        prettify_to(buff, N);
     }
 
 private:

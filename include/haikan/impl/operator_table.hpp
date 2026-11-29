@@ -31,6 +31,7 @@
 #include "haikan/type_tag.hpp"
 #include "haikan/impl/keyword.hpp"
 #include "haikan/impl/expression_parameter.hpp"
+#include "haikan/impl/encoding.hpp"
 
 
 namespace haikan {
@@ -386,6 +387,10 @@ class OperatorRegistry
         if (HAIKAN_UNLIKELY(x.is<error>() || y.is<error>()))
         {
             return boost::none;
+        }
+        if (is_native_encoding(x) || is_native_encoding(y))
+        {
+            return OperatorTable();
         }
         auto const get_hash = [](sol::object o) -> std::size_t
         {

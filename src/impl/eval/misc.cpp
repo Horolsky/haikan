@@ -35,7 +35,7 @@ template <> void OnEvaluate<Keyword::Q>(Interpreter::StepToken, Interpreter::Exe
     auto const payload = expression.arity() > 1
         ? expression.slice(1, expression.size() - 1)
         : expression.child(0);
-    exec.result() = payload.to_object();
+    exec.result() = payload.to_value();
     exec.Next(&Interpreter::OnReturn);
 }
 

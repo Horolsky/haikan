@@ -26,6 +26,20 @@ namespace haikan {
 namespace impl {
 namespace {
 
+template <class Output>
+void prettify_value(Output& output, sol::object const& value)
+{
+    if (is_native_encoding(value))
+    {
+        EncodingView(value.as<Encoding const&>()).prettify_to(output);
+    }
+    else
+    {
+        Encoding const encoding(value);
+        EncodingView(encoding).prettify_to(output);
+    }
+}
+
 void write_sequence(std::ostream& os, EvalLog::Sequence const& sequence)
 {
     os << '{';
@@ -33,7 +47,7 @@ void write_sequence(std::ostream& os, EvalLog::Sequence const& sequence)
     for (auto const& value : sequence.values)
     {
         if (!first) os << ',';
-        Expression(value).prettify_to(os);
+        prettify_value(os, value);
         first = false;
     }
     if (!sequence.complete)
@@ -86,13 +100,9 @@ void trim_line(std::ostream& os, EvalLog::Record const& rec)
     };
 
 
-    Expression e_f(rec.expr);
-    Expression e_x(rec.x);
-    Expression e_fx(rec.result);
-
-    e_f.prettify_to(buf_f);
-    e_x.prettify_to(buf_x);
-    e_fx.prettify_to(buf_fx);
+    rec.expr.encoding_view().prettify_to(buf_f);
+    prettify_value(buf_x, rec.x);
+    prettify_value(buf_fx, rec.result);
 
     boost::string_view f = buf_f;
     auto input = rec.input_sequence ? sequence_string(*rec.input_sequence) : std::string{};
@@ -181,10 +191,6 @@ void EvalLog::format(std::ostream& os, std::vector<Record> const& log, int const
 
         if (notrim)
         {
-            // Expression f(rec.expr);
-            // Expression x(rec.x);
-            // Expression fx(rec.result);
-
             if (rec.input_sequence)
             {
                 write_sequence(os, *rec.input_sequence);
@@ -192,25 +198,21 @@ void EvalLog::format(std::ostream& os, std::vector<Record> const& log, int const
             }
             else if (rec.x.valid())
             {
-                // lua_to_stream(os,  to_plain_lua(rec.x), 0, false);
-                Expression(rec.x).prettify_to(os);
+                prettify_value(os, rec.x);
                 os << " | ";
             }
-            rec.expr.prettify_to(os);
-            // x.prettify_to(os);
+            rec.expr.encoding_view().prettify_to(os);
             os << " = ";
 
 
-            // lua_to_stream(os, to_plain_lua(rec.result), 0, false);
             if (rec.result_sequence)
             {
                 write_sequence(os, *rec.result_sequence);
             }
             else
             {
-                Expression(rec.result).prettify_to(os);
+                prettify_value(os, rec.result);
             }
-            // fx.prettify_to(os);
             os << '\n';
         }
         else

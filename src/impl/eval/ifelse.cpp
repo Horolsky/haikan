@@ -19,13 +19,13 @@ enum class PayloadType : std::uint8_t
 sol::object get_payload(sol::object const& object, PayloadType& type)
 {
     type = PayloadType::PlainValue;
-    if (!object.is<sol::table>())
+    bool const native = is_native_encoding(object);
+    if (!native && !object.is<sol::table>())
     {
         return object;
     }
 
-    sol::table const table = object.as<sol::table>();
-    if (!Encoding::has_serialized_fields(table))
+    if (!native && !Encoding::has_serialized_fields(object.as<sol::table>()))
     {
         return object;
     }
@@ -57,7 +57,15 @@ sol::object get_payload(sol::object const& object, PayloadType& type)
         type = PayloadType::DecodeError;
         return lua::make_object(error("invalid conditional payload arity", keyword_to_str(payload.opcode())));
     }
-    return wrapper.child(0).to_object();
+    return wrapper.child(0).to_value();
+}
+
+sol::object make_payload(Keyword const keyword, sol::object value)
+{
+    Encoding child(std::move(value));
+    Encoding payload(keyword);
+    payload.append_to_root(EncodingView(child));
+    return EncodingView(payload).to_value();
 }
 
 } // namespace
@@ -73,7 +81,7 @@ void OnClauseSelection(Interpreter::StepToken, Interpreter::Execution& exec)
 {
     if (exec.ResumeValue(&OnClauseSelection) == TransitionResult::Ready)
     {
-        exec.result() = Encoding(Keyword::_Select, {Encoding(exec.result())}).to_object();
+        exec.result() = make_payload(Keyword::_Select, exec.result());
         exec.Next(&Interpreter::OnReturn);
     }
 }
@@ -118,7 +126,7 @@ void OnClauseCondition(Interpreter::StepToken, Interpreter::Execution& exec)
     }
     else
     {
-        exec.result() = Encoding(Keyword::_Forward, {Encoding(frame.value)}).to_object();
+        exec.result() = make_payload(Keyword::_Forward, frame.value);
     }
 }
 

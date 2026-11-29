@@ -20,7 +20,6 @@
 #include "haikan/impl/encoding.hpp"
 #include "haikan/impl/lua_state.hpp"
 #include "haikan/impl/expression_parameter.hpp"
-// #include "haikan/impl/eval_context.hpp"
 #include "haikan/logger.hpp"
 #include "haikan/impl/keyword_attributes.hpp"
 
@@ -159,7 +158,7 @@ public:
     }
 
 
-    friend inline std::ostream& operator<<(std::ostream& os, Expression const& expr);
+    friend std::ostream& operator<<(std::ostream& os, Expression const& expr);
 
     std::string prettify() const;
     std::ostream& prettify_to(std::ostream& os) const;

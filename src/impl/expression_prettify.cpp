@@ -4,12 +4,8 @@
  * \license SPDX-License-Identifier: Apache-2.0
  */
 
-#include "haikan/impl/expression_grammar.hpp"
-#include "haikan/impl/keyword.hpp"
+#include "haikan/impl/expression.hpp"
 #include "haikan/impl/keyword_grammar.hpp"
-
-#include <boost/iostreams/device/array.hpp>
-#include <boost/iostreams/stream.hpp>
 
 namespace haikan {
 namespace impl {
@@ -20,42 +16,19 @@ boost::json::string_view Expression::keyword_to_str() const
 }
 
 std::string Expression::prettify() const
-try
 {
-    std::string out;
-    std::back_insert_iterator<std::string> sink(out);
-
-    impl::ExpressionGrammar<std::back_insert_iterator<std::string>> gen;
-    boost::spirit::karma::generate(sink, gen, encoding_view());
-
-    return out;
-}
-catch (std::exception const& e)
-{
-    return std::string("Exception thrown on prettify: ") + e.what();
+    return encoding_view().prettify();
 }
 
 std::ostream& Expression::prettify_to(std::ostream& os) const
 {
-    boost::spirit::ostream_iterator sink(os);
-    impl::ExpressionGrammar<boost::spirit::ostream_iterator> gen;
-    boost::spirit::karma::generate(sink, gen, encoding_view());
-
-    return os;
+    return encoding_view().prettify_to(os);
 }
 
 
 void Expression::prettify_to(char* buff, std::size_t n) const
 {
-    boost::iostreams::stream<boost::iostreams::array_sink> stream(buff, n);
-    boost::spirit::ostream_iterator sink(stream);
-    impl::ExpressionGrammar<boost::spirit::ostream_iterator> gen;
-    boost::spirit::karma::generate(sink, gen, encoding_view());
-
-    stream.flush();
-    std::size_t written = stream.tellp();
-    buff[std::min(written, n - 1)] = '\0';
-    return;
+    encoding_view().prettify_to(buff, n);
 }
 
 std::ostream& operator<<(std::ostream& os, Expression const& expr)

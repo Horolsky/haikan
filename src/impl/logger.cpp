@@ -169,7 +169,11 @@ void Logger::drain(std::ostream& sink, bool const skip_meta)
             }
             else if (record.is<impl::Expression>())
             {
-                record.as<impl::Expression>().prettify_to(ss);
+                record.as<impl::Expression const&>().encoding_view().prettify_to(ss);
+            }
+            else if (impl::is_native_encoding(record))
+            {
+                impl::EncodingView(record.as<impl::Encoding const&>()).prettify_to(ss);
             }
             else if (record.is<error>())
             {

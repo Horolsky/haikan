@@ -22,7 +22,8 @@ void OnFlipApply(Interpreter::StepToken, Interpreter::Execution& exec)
         exec.Next(&Interpreter::OnReturn);
         return;
     }
-    Encoding operand_expr(child.opcode(), {std::move(operand)});
+    Encoding operand_expr(child.opcode());
+    operand_expr.append_to_root(EncodingView(operand));
     auto const depth_offset = child.depth_offset();
     for (auto& depth : operand_expr.depths_)
     {
@@ -54,8 +55,9 @@ template <> void OnEvaluate<Keyword::Flip>(Interpreter::StepToken, Interpreter::
     }
 
     auto const value_type = frame.value.get_type();
-    auto const is_expression = value_type == sol::type::table
-        && Encoding::has_serialized_fields(frame.value.as<sol::table>());
+    auto const is_expression = is_native_encoding(frame.value)
+        || (value_type == sol::type::table
+            && Encoding::has_serialized_fields(frame.value.as<sol::table>()));
     if (!is_expression)
     {
         sol::object lhs, rhs;

@@ -6,6 +6,7 @@
 
 
 #include "haikan/impl/lua_stream.hpp"
+#include "haikan/impl/encoding.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -116,6 +117,12 @@ bool lua_value_to_stream(std::ostream& os, lua_State* L, int index, int indent,b
 {
     LuaStackRestore const restore{L};
     index = lua_absindex(L, index);
+
+    if (is_native_encoding(L, index))
+    {
+        EncodingView(sol::stack::get<Encoding const&>(L, index)).prettify_to(os);
+        return true;
+    }
 
     switch (lua_type(L, index))
     {

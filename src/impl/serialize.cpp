@@ -14,6 +14,7 @@
 
 #include "haikan/error.hpp"
 #include "haikan/impl/type_registry.hpp"
+#include "haikan/impl/encoding.hpp"
 #include "haikan/reflection_meta.hpp"
 #include "haikan/serialization.hpp"
 
@@ -25,6 +26,10 @@ sol::object to_plain_lua(sol::object value)
     if (value.get_type() != sol::type::userdata)
     {
         return value;
+    }
+    if (impl::is_native_encoding(value))
+    {
+        return value.as<impl::Encoding const&>().to_object();
     }
     lua_State* const state = value.lua_state();
     sol::object metadata;

@@ -139,6 +139,52 @@ BOOST_AUTO_TEST_CASE(AppendsAtRootDepth)
     BOOST_CHECK_EQUAL(root.depths_[2], 2U);
 }
 
+BOOST_AUTO_TEST_CASE(AppendsBorrowedViewAtRootDepth)
+{
+    Encoding root(object(0));
+    Encoding tail{};
+    tail.push_back(Keyword::Mul, 0, object(1));
+    tail.push_back(Keyword::_Literal, 1, object(2));
+
+    root.append_to_root(haikan::impl::EncodingView(tail));
+
+    BOOST_CHECK_EQUAL(root.size(), 3U);
+    BOOST_CHECK_EQUAL(root.depths_[1], 1U);
+    BOOST_CHECK_EQUAL(root.depths_[2], 2U);
+    BOOST_CHECK_EQUAL(root.data_[2].as<int>(), 2);
+}
+
+BOOST_AUTO_TEST_CASE(ToValueUsesNativeExpressionsAndPreservesScalarPayloads)
+{
+    sol::object payload = sol::make_object(state, EncodingPayload{42});
+    Encoding literal(payload);
+    Encoding expression(Keyword::Add, {Encoding(object(1))});
+    Encoding empty_encoding;
+
+    sol::object const scalar = haikan::impl::EncodingView(literal).to_value();
+    sol::object const native = haikan::impl::EncodingView(expression).to_value();
+    sol::object const empty = haikan::impl::EncodingView(empty_encoding).to_value();
+
+    BOOST_CHECK(scalar == payload);
+    BOOST_REQUIRE(native.is<Encoding>());
+    BOOST_CHECK(native.as<Encoding>() == expression);
+    BOOST_CHECK(empty == sol::nil);
+}
+
+BOOST_AUTO_TEST_CASE(NativeEncodingConstructionCopiesStructureAndLuaReferences)
+{
+    auto table = state.create_table_with("value", 42);
+    Encoding original(Keyword::Q, {Encoding(sol::object(table))});
+    sol::object native = haikan::impl::EncodingView(original).to_value();
+
+    Encoding copy(native);
+
+    BOOST_CHECK(copy == original);
+    BOOST_CHECK(copy.data_[1] == original.data_[1]);
+    table["value"] = 17;
+    BOOST_CHECK_EQUAL(copy.data_[1].as<sol::table>().get<int>("value"), 17);
+}
+
 BOOST_AUTO_TEST_CASE(EmptyAndMissingChildrenAreSafe)
 {
     Encoding empty{};
